@@ -1,144 +1,65 @@
 ---
-title: 'Rethinking Content Moderation: Balancing Privacy, Efficiency, and Intelligence'
-description: 'A comprehensive analysis of modern content moderation approaches - from blockhash-based systems to on-device ML models - and how to build privacy-preserving moderation that scales.'
+title: 'Moderating uploads you are about to encrypt'
+description: 'Hash matching, cloud classifiers, and on-device models compared for a platform that encrypts media before storage, with notes from shipping local image screening.'
 pubDate: '2025-11-10'
-heroImage: '../../assets/blog-placeholder-3.jpg'
+updatedDate: '2026-12-05'
 topics: ['Privacy', 'On-Device AI', 'Content Moderation']
-featured: false
+kind: 'note'
+status: 'Technical note'
 ---
 
-Content moderation has evolved from simple pattern matching to advanced on-device intelligence. As digital platforms grow — from decentralized apps to encrypted media services — the need for smarter, privacy-preserving moderation becomes critical.
+## Why encryption changes moderation
 
-In this report, we'll break down three major approaches to content moderation: Blockhash-based, API-based, and On-Device ML-based systems — their strengths, weaknesses, and how the third model overcomes fundamental limitations of the first two.
+Most moderation systems assume the platform can see what it stores. A service that encrypts paid media in the browser before upload cannot. Once a file is encrypted, the server holds bytes it cannot inspect. Whatever screening happens has to happen before encryption, which in practice means on the uploader's device.
 
----
+That constraint shapes the options. This note compares three approaches for that setting and then describes what shipping the third one at Fanfares taught me.
 
-## 1. Blockhash-Based Moderation
+## 1. Hash matching
 
-*(Fast, Efficient, but Extremely Narrow)*
+Hash matching computes a fingerprint of an image and compares it with a list of fingerprints of known illegal material. Cryptographic hashes such as SHA-256 match only identical files. Perceptual hashes such as Microsoft's PhotoDNA are designed to survive resizing and recompression [1].
 
-### How It Works
+**Strengths.** Matching is cheap. It is the established method for known child sexual abuse material, and hash lists are maintained by organizations whose job that is.
 
-Blockhashing converts visual media (images or frames from videos) into short, fixed-length digital fingerprints. These hashes — like perceptual hashes or PhotoDNA fingerprints — can be compared against known illegal or harmful media databases (e.g., CSAM, known extremist imagery).
+**Limits.** It only finds what is already on a list. New material passes. Perceptual hashes also have adversarial weaknesses: researchers showed that Apple's NeuralHash could be made to produce collisions and to miss altered images [2]. And the best hash lists are not freely available to small platforms.
 
-When a new file is uploaded, the system computes its hash and compares it against these known hashes. If it matches, the content is automatically blocked.
+For a content-addressed store, there is a cheaper cousin: keep a list of SHA-256 hashes of files you have already removed, and refuse the same bytes if they are uploaded again.
 
-### Pros
-- **Blazing fast**: Comparing hashes is computationally trivial.
-- **Privacy-friendly**: No need to send content anywhere; only hashes are checked.
-- **Proven for CSAM detection**: Extremely effective for identifying known illegal content.
+## 2. Cloud classifiers
 
-### Limitations
-- **Cannot detect unseen content**: Only works if the exact or visually similar hash exists in the database. New adult or explicit content won't be detected.
-- **No semantic understanding**: The algorithm doesn't "know" what's in the image — it just compares fingerprints.
-- **Maintenance overhead**: Requires constant updates of global hash lists from trusted authorities.
+Cloud services classify images for nudity, violence, and similar categories. They are accurate and cover many categories.
 
-### Summary
+For an encrypting platform they defeat the point. Every image has to be sent in plaintext to a third party before it is encrypted. That adds cost per image, latency on every upload, and a dependency on a provider's policies. For a privacy-first product, that trade is hard to justify.
 
-Blockhashing is ideal as a first layer of defense, catching previously identified illegal material with minimal computation. But it fails the moment something "new" or stylistically different appears.
+## 3. On-device classification
 
----
+A small image classifier can run in the browser. NSFWJS, built on TensorFlow.js, scores an image against five classes: Drawing, Hentai, Neutral, Porn, and Sexy [3]. The model is downloaded once and runs locally, so the image never leaves the device for screening.
 
-## 2. API-Based Moderation
+**Strengths.** No plaintext leaves the device. There is no per-image cost. It catches new material, not only known files.
 
-*(Intelligent, but Expensive and Privacy-Invasive)*
+**Limits.** It runs on the uploader's machine, so a determined uploader can bypass it. It is a guard against mistakes and casual misuse, not a security boundary. Its classes are broad visual categories, not your content policy. And it costs CPU time on the device doing the upload.
 
-### How It Works
+## What shipping it taught me
 
-In this method, each image or video is sent to a third-party AI moderation service — such as Google Cloud Vision, AWS Rekognition, or Hive. The provider runs the content through proprietary ML models trained to recognize nudity, violence, or explicit content. The result is a classification score or label set indicating whether the content is safe.
+At Fanfares, uploads are screened locally with NSFWJS before they are encrypted and stored. Three lessons from that work:
 
-### Pros
-- **High accuracy**: These models are trained on massive datasets.
-- **Covers multiple categories**: Can detect nudity, sexual acts, weapons, drugs, hate symbols, and more.
-- **No local compute requirement**: All heavy lifting is done in the cloud.
+**Keep it off the main thread.** The first version ran the model on the page itself, so scoring an image competed with the editor for the same thread. Moving inference into a Web Worker, with the model loaded once per worker, keeps the editor responsive. Older browsers cannot decode images inside a worker, so for them the page shrinks the image to the model's input size and sends the raw pixels instead.
 
-### Limitations
-- **Privacy concerns**: You must upload raw media to a third-party service before encrypting or storing it. This is unacceptable for privacy-sensitive or encrypted systems.
-- **Recurring costs**: Every API call costs money, making large-scale moderation expensive.
-- **Latency**: Network calls and server inference add delay to uploads.
-- **Vendor lock-in**: Dependent on a single external service's availability and policy decisions.
+**A class score is not a policy.** The "Sexy" class covers swimwear and fitness photos as well as the sexualized nudity a policy might ban. The rule that shipped blocks an image when Porn, Sexy, or Hentai reaches 30 percent. When the screening code was moved to a worker, it was tempting to loosen that rule at the same time to reduce false positives. We deliberately did not. Changing the threshold is a policy decision and deserves its own change, with calibration data from real uploads, not a ride-along in a performance fix.
 
-### Summary
+**Keep the scores.** The client keeps all five scores with each result, not just pass or fail. That is what makes calibration possible later.
 
-API-based moderation is powerful but not sustainable for user-centric systems that prioritize privacy, autonomy, or decentralization. It trades user trust for convenience.
+## A layered design
 
----
+For an encrypting platform, the pieces fit together like this:
 
-## 3. On-Device Machine Learning Moderation
+1. **On the device, before encryption:** a local classifier blocks or warns, with thresholds treated as policy.
+2. **On the server, on the bytes:** a blocklist of hashes of removed files refuses re-uploads of the same file, even though the server cannot see inside it.
+3. **After publication:** a reporting path and a way to withdraw a file from public access while preserving it for investigators.
 
-*(Private, Scalable, and Smart)*
+None of these layers is enough alone. Together they give a platform that cannot see its users' content a reasonable way to keep the worst of it off its servers.
 
-### How It Works
+## References
 
-The modern alternative is to run the AI model directly on the user's device. The model is small — typically under 10 MB — and downloaded once. When content is uploaded, it's analyzed locally using the device's CPU or GPU. The model detects categories such as:
-
-- **Nudity** (partial or full)
-- **Sexually explicit acts**
-- **Adult illustrations** (e.g., hentai, anime)
-- **Violent or gory visuals**
-- **General "sensitive" material**
-
-The output can include multiple confidence scores (e.g., nudity=0.82, sexual_activity=0.67, illustration_explicit=0.91), allowing fine-grained policy decisions.
-
-### Pros
-- **Privacy-preserving**: The content never leaves the device. No API calls. No external servers.
-- **Low cost**: Once downloaded, the model runs offline indefinitely.
-- **Broad coverage**: Trained on diverse datasets, capable of recognizing drawn or synthetic explicit content as well as real imagery.
-- **Real-time response**: Instant feedback during upload without network delays.
-- **Scalable**: Each user handles their own moderation workload.
-
-### Technical Architecture
-
-1. **Model Download**: A small pre-trained TensorFlow.js or ONNX model is fetched once and cached locally.
-2. **Inference**: When media is uploaded, the system runs a lightweight classification pass using WebAssembly or WebGPU for acceleration.
-3. **Threshold Decision**: Based on the model's confidence scores, the system can:
-   - Automatically reject uploads above a set threshold (e.g., 0.9 nudity score).
-   - Flag for manual review.
-   - Allow user-side warnings ("Sensitive content detected").
-4. **Encryption Step**: Since the analysis happens before encryption, the data stays private and compliant with zero-knowledge principles.
-
-### Limitations
-
-- **Initial device compute**: Slight performance cost on low-end devices, though models under 10 MB are optimized for edge use.
-- **Model bias and drift**: Must be retrained occasionally to adapt to new styles and datasets.
-- **Binary decision complexity**: Needs careful threshold tuning to minimize false positives (e.g., art vs. pornographic illustrations).
-
-### Summary
-
-This approach combines the intelligence of API-based systems with the privacy of blockhashing. It's the only method that scales both technically and ethically for decentralized or privacy-first ecosystems.
-
----
-
-## Comparative Overview
-
-| Feature / Method | Blockhash | API-Based | On-Device ML |
-|------------------|----------|-----------|--------------|
-| Detects new content | ❌ | ✅ | ✅ |
-| Privacy-preserving | ✅ | ❌ | ✅ |
-| Offline operation | ✅ | ❌ | ✅ |
-| Accuracy range | Limited | High | High (depends on model) |
-| Cost per request | None | High | None |
-| Complexity | Low | Medium | Medium |
-| Ideal Use Case | Known CSAM | Centralized moderation | Privacy-centric, encrypted uploads |
-
----
-
-## The Recommended Hybrid Model
-
-The ideal moderation architecture blends all three layers:
-
-1. **Layer 1: Blockhash filter** — Instantly detect known CSAM before further processing.
-2. **Layer 2: On-device ML model** — Analyze unseen or new content types locally and safely.
-
-This hybrid model ensures:
-- **Legal compliance** (via hash comparison)
-- **User privacy** (via local ML)
-- **Continuous adaptability** (via model updates)
-
----
-
-## Final Thoughts
-
-Content moderation shouldn't be about sacrificing privacy for safety — or vice versa. With lightweight, on-device AI models, platforms can finally offer intelligent moderation without sending user data to third-party services.
-
-This design not only reduces cost and complexity but also establishes trust through transparency — because moderation happens where it should: on the user's device, under their control.
+1. Microsoft. [PhotoDNA](https://www.microsoft.com/en-us/photodna).
+2. Struppek, L., Hintersdorf, D., Neider, D. and Kersting, K. [Learning to Break Deep Perceptual Hashing: The Use Case of NeuralHash](https://arxiv.org/abs/2111.06628). ACM FAccT, 2022.
+3. Infinite Red. [NSFWJS: client-side indecent content checking](https://github.com/infinitered/nsfwjs).

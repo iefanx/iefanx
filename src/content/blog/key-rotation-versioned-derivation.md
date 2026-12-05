@@ -1,6 +1,6 @@
 ---
-title: 'Time-Based Keyset Selection: Achieving Safe Key Rotation'
-description: 'Discover how we implemented a versioned key derivation system that allows for seamless key rotation across client and server without breaking historical content.'
+title: 'Time-based keyset selection: rotating keys without breaking old content'
+description: 'How Fanfares picks a decryption key by when content was created, so keys can rotate without breaking access to older content.'
 pubDate: '2026-04-23'
 heroImage: '../../assets/key-rotation-hero.png'
 topics: ['Cryptography', 'Key Rotation', 'Distributed Systems']
@@ -86,5 +86,3 @@ Old content remains safe; new content uses rotated material.
 ## Summary
 
 By moving to a time-based keyset selection model, we've decoupled key rotation from content availability. Rotation is no longer a "breaking change"—it's a routine operation that enhances security while preserving the integrity of our historical data.
-
-Stay tuned for more updates as we continue to harden our cryptographic infrastructure!

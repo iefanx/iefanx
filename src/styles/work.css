@@ -35,3 +35,4 @@
 
 @media(max-width:1050px) and (min-width:801px) { .project-study { grid-template-columns: 170px minmax(0,1fr); gap: 36px; }.architecture-flow { grid-template-columns: repeat(2,minmax(0,1fr)); }.architecture-flow>div { border-bottom: 1px solid var(--rule); }.architecture-flow>div:nth-child(2) { border-right: 0; }.architecture-flow>div:nth-child(2) i { display: none; }.architecture-flow>div:nth-child(3) { border-bottom: 0; } }
 @media(max-width:600px) { .project-body>.button { width: 100%; }.project-jump a { min-width: 0; white-space: normal; } }
+.project-details a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
