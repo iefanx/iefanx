@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Paying someone who has not set up a wallet · Iefan</title>
+<meta name="description" content="A proposal, with a working prototype, for paying a Nostr user with e-cash locked 2-of-2 so that only they can claim it, even before they have a Cashu wallet.">
+<link rel="canonical" href="https://iefan.net/blog/sealed-ecash-for-unprepared-recipients/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Paying someone who has not set up a wallet</h1>
+<p>5 December 2026 · Draft proposal · Cashu, Nostr, Payments, Cryptography</p>
+<p><em>A proposal, with a working prototype, for paying a Nostr user with e-cash locked 2-of-2 so that only they can claim it, even before they have a Cashu wallet.</em></p>
+<p><strong>Research question:</strong> Can a buyer pay a recipient with no wallet, verifiably and instantly, so that only the recipient can ever claim the money?<br>
+<strong>Method:</strong> Protocol design · prototype · adversarial testing<br>
+<strong>Evaluation:</strong> Claim safety, collusion resistance, stranded-funds rate</p>
+<p><em>This is a research proposal. It describes a question and how to test it, and does not report results.</em></p>
+
+<h2>Abstract</h2>
+<p>Split payments on Fanfares pay several people for one purchase: a creator, collaborators, a referrer. Each recipient needs a way to be paid. Many Nostr users have a Lightning address. Some have published a Cashu wallet for receiving nutzaps. Some have neither. Today, a recipient with no payment method blocks publishing or checkout.</p>
+<p>This proposal describes <em>sealed e-cash</em>: the buyer pays such a recipient with Cashu tokens locked so that spending them needs two keys, and both keys are encrypted to the recipient's Nostr identity. The buyer cannot take the money back, the service cannot take it, and the recipient can claim it later with nothing more than their normal Nostr signer. A prototype exists. This document states the design, its trust assumptions, and how it should be evaluated before production use. It does not claim the design is secure.</p>
+<h2>Background</h2>
+<p><strong>Cashu</strong> is a Chaumian e-cash protocol. A mint issues blind-signed tokens backed by Bitcoin it holds [1]. Tokens can carry spending conditions: NUT-10 defines the format, and NUT-11 defines pay-to-public-key (P2PK) locks, including multisignature locks that need <em>n</em> of several keys [2][3]. NUT-12 lets a wallet verify, offline, that the mint really signed a token (a DLEQ proof) [4]. NUT-07 lets anyone ask the mint whether a token is still unspent [5].</p>
+<p><strong>NIP-61</strong> defines nutzaps: Cashu payments on Nostr [6]. A user who wants to receive them publishes a kind 10019 event naming their mints and a public key to lock tokens to. Without a 10019, there is nothing to lock to.</p>
+<p><strong>NIP-44</strong> defines authenticated encryption between Nostr keys [7]. Any Nostr signer that supports it can decrypt a message addressed to its user, without exposing the private key to the app.</p>
+<h2>Research question</h2>
+<p>Can a buyer pay a recipient who has no wallet and no published payment key, in a way that:</p>
+<ol>
+<li>the service can verify instantly, so the buyer gets access at once,</li>
+<li>only the recipient can ever claim, and</li>
+<li>the recipient can claim later using only their Nostr signer?</li>
+</ol>
+<h2>Proposed design</h2>
+<p>Two key pairs lock each payment, one made by each party that must not be able to spend alone:</p>
+<ul>
+<li><strong>K1</strong> is generated fresh by the buyer's client for this payment.</li>
+<li><strong>K2</strong> is derived by the service for this order, from a master secret with HKDF and the order ID.</li>
+</ul>
+<p>The flow:</p>
+<ol>
+<li><strong>Quote.</strong> The buyer's client asks the service for a quote, authenticated with NIP-98 [8]. The service returns an order ID, the public key K2, and the private half <em>k2</em> encrypted to the recipient with NIP-44.</li>
+<li><strong>Lock.</strong> The buyer's client generates <em>k1</em>, encrypts it to the recipient with NIP-44, and checks it can decrypt the result before going on. It then swaps its tokens at the mint for new tokens locked P2PK 2-of-2 to K1 and K2, with no refund key and no time lock.</li>
+<li><strong>Settle.</strong> The service checks the locked tokens: the DLEQ proofs verify against the mint's keys, the lock has exactly the expected shape, the amount is right, and the mint reports the tokens unspent. It records the tokens and marks the order paid. Access is released.</li>
+<li><strong>Deliver.</strong> Both encrypted halves travel with the payment record to the recipient.</li>
+<li><strong>Claim.</strong> Whenever the recipient signs in, their client decrypts both halves with their signer, signs the swap with <em>k1</em> and <em>k2</em>, and moves the tokens into their own wallet. The service confirms with the mint that the tokens are now spent.</li>
+</ol>
+<h2>Trust assumptions</h2>
+<ul>
+<li><strong>The buyer</strong> holds <em>k1</em> but never <em>k2</em>. They cannot reclaim the money alone.</li>
+<li><strong>The service</strong> can re-derive <em>k2</em> but never sees <em>k1</em>. It cannot spend alone.</li>
+<li><strong>The recipient</strong> is the only party that can decrypt both halves.</li>
+<li><strong>The mint</strong> holds the Bitcoin backing the tokens, as with all Cashu. It can refuse to honour them. That custody risk applies for as long as the tokens are unclaimed.</li>
+</ul>
+<p>The critical assumption is <strong>no collusion between buyer and service</strong>. Together they hold both halves and could reclaim the payment. For a marketplace that is also the party paying out, this is weaker than a fully trustless design, but stronger than the usual alternative, where the service simply holds the recipient's money.</p>
+<h2>Threat model and open problems</h2>
+<p><strong>Stranded funds.</strong> With no refund path, a payment to someone who never signs in is locked forever. NUT-11 supports time locks with refund keys [3]. Adding a refund to the buyer after a long time lock would trade stranded funds for a new risk: a recipient who claims late finds the money gone. The right period, and whether refunds should go to the buyer or elsewhere, is an open question.</p>
+<p><strong>Dust.</strong> Claiming costs a mint fee. A share so small that the fee would consume it should not be sent this way. The prototype refuses sealed shares under 2 sats at publish time.</p>
+<p><strong>Signer support.</strong> The design depends on the recipient's signer supporting NIP-44 decryption: browser extensions, and remote signers through NIP-46. Signers that do not support it cannot claim.</p>
+<p><strong>Mint selection.</strong> The buyer's mint and the recipient's eventual mint may differ. Locked tokens are only as good as the mint that issued them, so the service only accepts mints that pass its tests.</p>
+<p><strong>Key derivation.</strong> If the master secret behind <em>k2</em> leaks, an attacker who also obtains <em>k1</em> (for example by compromising a buyer's device) can spend. <em>k2</em> derivation should be versioned so the master can be rotated for new orders.</p>
+<h2>Evaluation plan</h2>
+<p><strong>Phase 0: prove the assumptions</strong> against a local test mint and each candidate production mint. A token locked 2-of-2 must be refused with one signature and accepted with both. DLEQ proofs must verify offline. The state check must report unspent before a claim and spent after. Common signers must decrypt NIP-44 envelopes correctly. If any of these fail, the design fails.</p>
+<p><strong>Phase 1: adversarial tests.</strong> Attempt a claim with one half only. Replay a settle request. Submit tokens with a different lock shape, a refund key, extra keys, or a wrong amount. Submit tokens already spent. Submit tokens from an unlisted mint. Each must be rejected.</p>
+<p><strong>Phase 2: limited production trial</strong> with a per-order cap and a daily cap per recipient. Measure the claim rate over time, time to first claim, how much value remains unclaimed, claim failures by signer, and fees as a share of payment size.</p>
+<p>Success means no claim by anyone but the recipient in testing, and a stranded-funds rate low enough to justify the design over the alternative of holding funds in custody.</p>
+<h2>Limitations</h2>
+<p>This is a single-service design with an explicit non-collusion assumption. It does not remove mint custody risk. It has been prototyped, not audited, and no production measurements exist yet.</p>
+<h2>References</h2>
+<ol>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/00.md">NUT-00: Notation, utilization, and terminology</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/10.md">NUT-10: Spending conditions</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/legacy/11.md">NUT-11: Pay-to-Pubkey (P2PK)</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/legacy/12.md">NUT-12: Offline ecash signature validation</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/07.md">NUT-07: Token state check</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/61.md">NIP-61: Nutzaps</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/44.md">NIP-44: Encrypted Payloads (Versioned)</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/98.md">NIP-98: HTTP Auth</a>.</li>
+<li>Chaum, D. Blind signatures for untraceable payments. <em>Advances in Cryptology: Proceedings of CRYPTO '82</em>, Springer, 1983.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

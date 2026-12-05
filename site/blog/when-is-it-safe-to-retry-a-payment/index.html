@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>When is it safe to retry a payment? · Iefan</title>
+<meta name="description" content="A failed Lightning payment from a Cashu wallet can mean &quot;it did not happen&quot; or &quot;we do not know yet&quot;. Telling them apart is the difference between a smooth checkout and paying a creator twice.">
+<link rel="canonical" href="https://iefan.net/blog/when-is-it-safe-to-retry-a-payment/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>When is it safe to retry a payment?</h1>
+<p>5 December 2026 · Technical note · Cashu, Lightning, Payments, Reliability</p>
+<p><em>A failed Lightning payment from a Cashu wallet can mean &quot;it did not happen&quot; or &quot;we do not know yet&quot;. Telling them apart is the difference between a smooth checkout and paying a creator twice.</em></p>
+
+<h2>Two kinds of failure</h2>
+<p>When a buyer on Fanfares pays for content, their in-app Cashu wallet pays each recipient's Lightning invoice. A purchase can be split across several people: the creator, collaborators, and a referrer. Each share is a separate Lightning payment.</p>
+<p>Lightning payments fail. Routes go missing, nodes go offline, liquidity runs out. The question that matters is not <em>whether</em> a payment failed, but <em>how</em>:</p>
+<ul>
+<li><strong>Definitely failed.</strong> The money did not move. Retrying is safe and is what the buyer wants.</li>
+<li><strong>Unknown.</strong> The request may still be running somewhere. Retrying might pay the recipient twice.</li>
+</ul>
+<p>Treating every failure as the first kind risks double payment. Treating every failure as the second kind turns a temporary routing hiccup into a dead purchase. For a while, our checkout did the second, and this note is about fixing that safely.</p>
+<h2>How a Cashu wallet pays a Lightning invoice</h2>
+<p>In Cashu, a wallet holds e-cash tokens issued by a mint. To pay a Lightning invoice, the wallet asks the mint to <em>melt</em> tokens: the mint takes the tokens and pays the invoice from its own Lightning node. NUT-05 defines the flow [1]:</p>
+<ol>
+<li>The wallet requests a <strong>melt quote</strong> for the invoice. The mint returns the amount and fee reserve.</li>
+<li>The wallet sends tokens to pay the quote.</li>
+<li>The mint tries to pay the invoice. The quote's state is <code>UNPAID</code>, <code>PENDING</code>, or <code>PAID</code>.</li>
+</ol>
+<p>The wallet can ask for the quote's state at any time. That gives us something better than guessing: the mint is the authority on whether its own payment happened.</p>
+<h2>The production symptom</h2>
+<p>Buyers saw messages like:</p>
+<blockquote>
+<p>mint.example could not send this Lightning payment (FAILURE_REASON_NO_ROUTE). Try again in a moment, or switch to another mint in your wallet.</p>
+</blockquote>
+<p>That is the raw output of the mint's Lightning node, with a second instruction underneath. Worse, the purchase was over. A temporary routing failure, which often succeeds seconds later, ended the checkout.</p>
+<p>There was a deeper bug behind it. When the melt call threw an error, the share was recorded as <em>pending</em>. Retrying skipped pending shares. The quote stayed pending in our records until it expired, the checkout counted the share as submitted, "Pay all" had nothing left to pay, and the backend would not release the content key because the payment was incomplete. The buyer was stuck.</p>
+<h2>The rule we settled on</h2>
+<p>The fix comes down to one question: <strong>did the mint answer?</strong></p>
+<p><strong>The mint answered, so retrying is safe.</strong> If the melt fails with an error that comes from the mint itself, the mint has processed the request and decided. That covers an explicit mint error, or an HTTP 4xx other than 408 (timeout) and 429 (rate limit). If the quote then reads <code>UNPAID</code>, the melt is over and the money did not move.</p>
+<p><strong>No answer, so this is ambiguous.</strong> A network failure, a timeout, rate limiting, or a 5xx from a gateway in front of the mint means the request may still be running. A replacement payment could pay the recipient twice. These stay pending, and only quote expiry proves a lost request will never run.</p>
+<p>On top of that rule:</p>
+<ul>
+<li><strong>Retry routing failures automatically, on the same invoice.</strong> A routing failure is retried up to two times, after 2 and 5 seconds, using the <em>same</em> invoice. A Lightning invoice can be paid at most once, so even if something goes wrong, the recipient cannot be paid twice for it. The session is not renewed between attempts.</li>
+<li><strong>Clear the dead quote before waiting,</strong> and record each new attempt's quote, so a crash mid-retry leaves an accurate record.</li>
+<li><strong>Allow for proofs that are briefly locked.</strong> Right after a failed melt, the tokens it used can stay <code>PENDING</code> at the mint for a moment. A balance shortfall immediately after a routing failure is retried too, instead of being reported as "insufficient funds".</li>
+<li><strong>Never retry</strong> pending, invalid-invoice, or unexplained failures.</li>
+</ul>
+<h2>Saying it plainly</h2>
+<p>The error box changed as well. A small function classifies a mint failure as routing, invalid invoice, mint trouble, or unknown, and returns one plain sentence with one next step. The mint's own message goes to the logs, never to the screen. The second instruction became a reassurance, because for routing failures the checkout is now already retrying.</p>
+<p>For split purchases, the checkout also shows honest progress: which shares are paid, which are pending, and what is left to pay, instead of a single spinner.</p>
+<h2>The general lesson</h2>
+<p>Every payment system has this problem, not only Cashu. Card networks and banks solve it with idempotency keys: the client sends a unique key with each payment request, and the server guarantees that repeating a request with the same key does nothing new [2].</p>
+<p>Lightning gives a similar guarantee for free: an invoice has one payment hash and can be paid once. The safe retry is a retry <em>of the same invoice</em>. The dangerous one is asking for a new invoice because the old one "failed", when it might not have.</p>
+<p>So before retrying any payment, ask two questions:</p>
+<ol>
+<li>Do I know the previous attempt is finished? Only an answer from the party doing the payment counts, or proof that the request has expired.</li>
+<li>If I am wrong, does the retry reuse something that can only be paid once?</li>
+</ol>
+<p>If the answer to either is yes, retry. If both are no, wait.</p>
+<h2>References</h2>
+<ol>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/05.md">NUT-05: Melting tokens</a>.</li>
+<li>Stripe. <a href="https://docs.stripe.com/api/idempotent_requests">Idempotent requests</a>.</li>
+<li>Lightning Network contributors. <a href="https://github.com/lightning/bolts/blob/master/11-payment-encoding.md">BOLT 11: Invoice Protocol for Lightning Payments</a>.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Reading a marketplace back from the relays · Iefan</title>
+<meta name="description" content="Building Fanfares Index: a crawler, SQLite store, and JSON API that reconstruct every public release, payment, and comment on a Nostr marketplace from signed events alone.">
+<link rel="canonical" href="https://iefan.net/blog/fanfares-index-reading-a-marketplace-from-relays/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Reading a marketplace back from the relays</h1>
+<p>5 December 2026 · Case study · Nostr, Data Engineering, Open Data</p>
+<p><em>Building Fanfares Index: a crawler, SQLite store, and JSON API that reconstruct every public release, payment, and comment on a Nostr marketplace from signed events alone.</em></p>
+
+<h2>A marketplace with no database of record</h2>
+<p>On a conventional marketplace, the company's database is the truth. On Fanfares, much of the truth is public. Releases are Nostr events signed by their creators. Lightning zaps and Cashu nutzaps produce public receipts. Comments, reactions, and reposts are events too. All of it sits on relays anyone can read.</p>
+<p>That raises a question I wanted a concrete answer to: <strong>can you reconstruct the marketplace from the relays alone?</strong> Fanfares Index is my answer. It is a crawler, a store, a JSON API, and a small explorer that rebuild the public picture of Fanfares, including releases, sales, payments, comments, and the people behind them, from signed events.</p>
+<h2>What counts as "on Fanfares"</h2>
+<p>Nostr content does not carry an app field. Fanfares marks its content with a NIP-89 handler reference: an <code>a</code> tag pointing at the Fanfares application announcement [1]. That tag is the entry point. Everything else is found by following references outward:</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Kinds</th>
+<th>Found by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Content</td>
+<td>1, 30023, and Fanfares' own media kinds</td>
+<td>the Fanfares NIP-89 <code>a</code> tag</td>
+</tr>
+<tr>
+<td>Payments</td>
+<td>9735 (zap receipts), 9321 (nutzaps)</td>
+<td><code>#a</code> or <code>#e</code> pointing at Fanfares content</td>
+</tr>
+<tr>
+<td>Conversation</td>
+<td>1111, 1, 7, 6, 16, 5</td>
+<td><code>#a</code> or <code>#e</code> pointing at Fanfares content</td>
+</tr>
+<tr>
+<td>People</td>
+<td>0, 3, 10002, 10019</td>
+<td>every creator, buyer, payer, and commenter</td>
+</tr>
+</tbody>
+</table>
+<p>The crawl runs in three phases to match: <strong>content</strong>, then <strong>activity</strong> that references the content, then <strong>people</strong> who appear anywhere in either.</p>
+<h2>Store the evidence once, derive everything else</h2>
+<p>Every raw event is stored once, verbatim, as signed JSON. Its <code>a</code>, <code>e</code>, <code>p</code>, and <code>P</code> tags go into a reference table so lookups by content or person are fast. Every other table is derived from those events and rebuilt after each sync:</p>
+<ul>
+<li><strong>content:</strong> the latest revision of each addressable item, its metadata, and whether it looks like a test or staging post.</li>
+<li><strong>payments:</strong> one row per payment leg, with the amount taken from the <code>bolt11</code> invoice or the Cashu proofs.</li>
+<li><strong>purchases:</strong> two kinds, kept apart on purpose. <em>Verified</em> purchases come from the Fanfares backend's own records. <em>Receipt</em> purchases are inferred: a buyer's payments to an item that add up to its price.</li>
+<li><strong>profiles, wallets, follows:</strong> from kinds 0, 10019, and 3.</li>
+</ul>
+<p>Keeping verbatim events as the only source means the derived tables can be thrown away and rebuilt when the parsing logic improves. Keeping the two kinds of purchase separate means the index never presents an inference as a fact.</p>
+<p>The store is SQLite through Node's built-in <code>node:sqlite</code> module, so the whole index is one file with no database server.</p>
+<h2>Crawling relays that do not want to give you everything</h2>
+<p>Relays cap how many events one request returns. Ask for "all Fanfares content" and you may get the newest 500 and silence about the rest.</p>
+<p><strong>Paginate backwards in time.</strong> Each filter is repeated with <code>until</code> set just below the oldest event of the last full page, until a page comes back short or contains nothing new. Results are deduplicated by event ID across pages and relays.</p>
+<p><strong>Chunk long filters.</strong> Activity and people lookups can involve thousands of IDs or public keys. Relays reject very long filters, so the lists are split into chunks of 100, with up to three chunks in flight per relay.</p>
+<p><strong>Give up on a relay that is having a bad day.</strong> A relay that refuses two chunks in a row, having returned nothing, is skipped for the rest of that run instead of waiting out every timeout.</p>
+<p><strong>Re-read a little overlap.</strong> Incremental runs start three days before the last successful run. Events can arrive at a relay late, or with a <code>created_at</code> in the past, and the overlap catches them. A full sync re-reads every relay's whole history when needed.</p>
+<p>The server syncs every 15 minutes, streams sync progress to the explorer over server-sent events, and serves the API and a no-build explorer written as plain ES modules.</p>
+<h2>A known limitation</h2>
+<p>Backward pagination with <code>until = oldest - 1</code> can skip events that share the exact second of the page boundary but did not fit in the page. Nostr timestamps have one-second resolution, so on a busy relay this is possible. Setting <code>until</code> to the oldest timestamp itself, and relying on ID deduplication to discard the repeats, closes the gap at the cost of re-reading a few events per page. The three-day overlap on incremental runs makes a permanent miss unlikely but not impossible.</p>
+<h2>What it showed</h2>
+<ul>
+<li><strong>Public data is enough for most questions.</strong> Who published what, who paid whom, how much, and who talked about it can all be answered from relays.</li>
+<li><strong>But not for all of them.</strong> Encrypted content is opaque by design, some payments leave no public receipt, and inferring a purchase from receipts is a heuristic. The index keeps backend-verified purchases separate for exactly this reason.</li>
+<li><strong>Relays are an unreliable archive.</strong> Different relays return different subsets. Coverage depends on asking several and paginating carefully. The same lesson came up years earlier in <a href="/blog/nostrsync-backing-up-your-nostr-history/">NostrSync</a>.</li>
+</ul>
+<h2>References</h2>
+<ol>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/89.md">NIP-89: Recommended Application Handlers</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/57.md">NIP-57: Lightning Zaps</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/61.md">NIP-61: Nutzaps</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">NIP-01: Basic protocol flow description</a>.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

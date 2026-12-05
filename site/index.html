@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Iefan</title>
+<meta name="description" content="Iefan is an independent engineer building Bitcoin, Nostr, payments, and privacy software. Core engineer at Fanfares.">
+<link rel="canonical" href="https://iefan.net/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+
+<h1>Iefan</h1>
+
+<p>I'm an independent engineer. I design and build the kind of systems I wish existed: software where people own their identity, their money, and their data.</p>
+
+<p>I've been writing software since 2020 and building on Nostr since January 2023, a few weeks after the protocol took off. Most of my work since then has been on Nostr and Bitcoin. I build web clients, serverless backends, payment flows, wallets, and storage. I also build Android apps and run AI models on the device instead of in the cloud. I care most about the parts users never see: whether a payment is really confirmed, what happens when a request fails halfway, how keys are handled, and being honest about what stays local and what goes over the network.</p>
+
+<p><a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a> · <a href="#contact">Contact</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+<hr>
+
+<h2 id="experience">Experience</h2>
+
+<h3>Fanfares, core engineer (December 2024 to now)</h3>
+<p><a href="https://fanfares.io">Fanfares</a> is a marketplace for digital culture on Nostr: music, podcasts, audiobooks, and writing. Creators publish public previews, buyers pay in Bitcoin over Lightning or Cashu, and paid content stays encrypted until it is bought. I'm one of the three main contributors to the platform, working across the Next.js client and the Cloudflare Workers backend.</p>
+<ul>
+<li><strong>Payments and wallet.</strong> Built the in-app Cashu wallet, mint discovery with community signals from NIP-87, and migration from a custodial Lightning wallet to Cashu. Built Quick Pay verification on both client and server, and the recovery that keeps half-finished split payments from double-paying anyone. Redesigned checkout as a dedicated page with split payments to several recipients. <a href="/blog/when-is-it-safe-to-retry-a-payment/">When is it safe to retry a payment?</a></li>
+<li><strong>Payment verification.</strong> Fixed a bug where forged zap receipts could make content show as paid, by checking every receipt against the recipient's Lightning service. <a href="/blog/zap-receipt-that-said-paid/">The receipt that said paid</a></li>
+<li><strong>Media pipeline.</strong> Built in-browser audio processing, AES-256-GCM encryption in Web Workers, and chunked uploads for files up to 1 GB, then replaced a 31 MB FFmpeg build with WebCodecs. <a href="/blog/audio-pipeline-ffmpeg-to-webcodecs/">Compress, encrypt, upload</a></li>
+<li><strong>Storage and CDN.</strong> Built the original CDN on Cloudflare R2 with presigned uploads, an admin file manager with an approval workflow, and the paid-storage extension for the open-source Blossom server. <a href="/blog/blossom-accounting-for-paid-storage/">Accounting for the storage you sell</a></li>
+<li><strong>Moderation.</strong> Built on-device image screening that runs before upload and encryption, in a background worker. <a href="/blog/three-tier-content-moderation-system/">Moderating uploads you are about to encrypt</a></li>
+<li><strong>Growth and tooling.</strong> Built the referral system with payment-verified referral links, the URL shortener, and Fanfares Index, a live crawler and API for everything public about Fanfares on Nostr. <a href="/blog/fanfares-index-reading-a-marketplace-from-relays/">Reading a marketplace back from the relays</a></li>
+<li><strong>Prototype, November 2026.</strong> Sealed e-cash: paying recipients who have no wallet yet, with tokens locked 2-of-2 so only they can claim them. <a href="/blog/sealed-ecash-for-unprepared-recipients/">Paying someone who has not set up a wallet</a></li>
+</ul>
+
+<h3>Independent Nostr tools (January 2023 to now)</h3>
+<ul>
+<li><strong><a href="https://github.com/iefanx/NostrSync">NostrSync</a></strong> backs up your Nostr events from hundreds of relays and rebroadcasts them, entirely in the browser. Built in 2023 and still maintained. <a href="/blog/nostrsync-backing-up-your-nostr-history/">Your Nostr history is only as safe as the relays that kept it</a></li>
+<li><strong><a href="https://github.com/iefanx/AppCore">AppCore</a></strong> is an offline-first Android launcher for apps and websites, with no trackers.</li>
+<li><strong>Nostryfied</strong> (January 2023), my first Nostr project: a service that gives people a verified Nostr identity on a domain (NIP-05). Then <strong>NostrNet</strong>, a Lightning paywall dashboard (Zapit), and a set of smaller web apps and browser extensions. Over a thousand commits that year.</li>
+</ul>
+
+<h3>On-device AI (2024 to now)</h3>
+<ul>
+<li><strong>Aithena</strong> (2024) is a voice assistant using a fine-tuned Gemini model with speech recognition and text-to-speech on the device. In 2026 I built an Android version.</li>
+<li>Experiments running language models entirely in the browser with WebGPU, with no server involved.</li>
+</ul>
+
+<p>More detail on each project, including what is unfinished, is on the <a href="/work/">Work</a> page.</p>
+
+<h2 id="writing">Selected writing</h2>
+<ul>
+<li><a href="/blog/zap-receipt-that-said-paid/">The receipt that said paid</a>: why a zap receipt proves nothing until you check who signed it.</li>
+<li><a href="/blog/when-is-it-safe-to-retry-a-payment/">When is it safe to retry a payment?</a>: telling "it failed" from "we don't know yet".</li>
+<li><a href="/blog/audio-pipeline-ffmpeg-to-webcodecs/">Compress, encrypt, upload</a>: a browser audio pipeline, from FFmpeg in WebAssembly to WebCodecs.</li>
+<li><a href="/blog/readout-reading-is-a-systems-problem/">Readout: reading is a systems problem</a>: document structure, Unicode, and speech on Android.</li>
+<li><a href="/blog/hardware-key-derivation-safe-rotation/">Deriving content keys from hardware</a>: and rotating everything else.</li>
+<li><a href="/blog/the-question-behind-the-work/">The question behind the work</a>: the thread connecting all of this.</li>
+</ul>
+<p><a href="/blog/">All writing</a></p>
+
+<h2 id="research">Open research</h2>
+<p>Proposals that state a question, its assumptions, and how to test it. None report results yet.</p>
+<ul>
+<li><a href="/blog/sealed-ecash-for-unprepared-recipients/">Paying someone who has not set up a wallet</a></li>
+<li><a href="/blog/how-many-relays-remember-you/">How many relays remember you?</a></li>
+<li><a href="/blog/judging-a-cashu-mint/">Judging a Cashu mint before trusting it with money</a></li>
+<li><a href="/blog/key-lifecycle-for-encrypted-content/">Key rotation without losing the past</a></li>
+</ul>
+<p><a href="/research/">All research</a></p>
+
+<h2 id="skills">Skills</h2>
+<ul>
+<li><strong>Languages:</strong> TypeScript, JavaScript, Kotlin, Dart.</li>
+<li><strong>Web and backend:</strong> Next.js, React, Vite, Cloudflare Workers, R2 and KV, Deno, Hono, Node, SQLite and LibSQL.</li>
+<li><strong>Browser platform:</strong> Web Workers, Web Crypto, WebCodecs, WebGPU, service workers and installable web apps, browser extensions.</li>
+<li><strong>Mobile:</strong> Android with Jetpack Compose and Room, Flutter.</li>
+<li><strong>Protocols:</strong> Nostr (NIP-01, 44, 57, 61, 65, 87, 89, 98), Lightning and LNURL, Cashu, Spark, Blossom.</li>
+<li><strong>Security:</strong> encrypted content delivery, key derivation and rotation, payment verification, threat modelling.</li>
+<li><strong>AI:</strong> on-device and in-browser models, speech recognition, text-to-speech, on-device image classification.</li>
+</ul>
+
+<h2>How I work</h2>
+<ul>
+<li>Build for ownership, not lock-in.</li>
+<li>Put security in the architecture, not in a checklist at the end.</li>
+<li>Prefer systems I can explain over clever ones that break.</li>
+<li>Say plainly what is measured and what is only expected.</li>
+</ul>
+
+<h2 id="contact">Contact</h2>
+<p>I'm available for selected projects, remotely. The best first message is the problem you are trying to solve.</p>
+<p>Email: <a href="mailto:iefan.work@gmail.com">iefan.work@gmail.com</a><br>
+Nostr: iefan@iefan.net<br>
+GitHub: <a href="https://github.com/iefanx">github.com/iefanx</a></p>
+
+</body>
+</html>

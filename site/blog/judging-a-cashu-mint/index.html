@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Judging a Cashu mint before trusting it with money · Iefan</title>
+<meta name="description" content="A proposal for combining social signals and measured behaviour into an honest, explainable picture of a Cashu mint, for wallets that have to pick one.">
+<link rel="canonical" href="https://iefan.net/blog/judging-a-cashu-mint/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Judging a Cashu mint before trusting it with money</h1>
+<p>5 December 2026 · Draft proposal · Cashu, Nostr, Payments, Measurement</p>
+<p><em>A proposal for combining social signals and measured behaviour into an honest, explainable picture of a Cashu mint, for wallets that have to pick one.</em></p>
+<p><strong>Research question:</strong> Which observable signals predict that a Cashu mint will pay out reliably, and how should a wallet present them?<br>
+<strong>Method:</strong> Active probing · NIP-87 signal analysis · user-facing evaluation<br>
+<strong>Evaluation:</strong> Melt success, uptime, signal agreement, user comprehension</p>
+<p><em>This is a research proposal. It describes a question and how to test it, and does not report results.</em></p>
+
+<h2>Abstract</h2>
+<p>Cashu wallets hold money at mints. A mint holds the Bitcoin, issues the e-cash, and pays Lightning invoices on the user's behalf. Choosing a mint is therefore a custody decision, often made by a person who has never heard of the mint before. Today wallets offer curated lists, community recommendations, or nothing. This proposal asks which signals actually predict good mint behaviour, and how to present them so a user understands what they are choosing. It builds on a mint picker I built for Fanfares and reports no measured results yet.</p>
+<h2>Background</h2>
+<p><strong>Custody.</strong> Cashu is a Chaumian e-cash protocol [1]. Its privacy comes from blind signatures: the mint cannot link the tokens it issued to the tokens it later redeems. Its risk comes from custody: the mint holds the backing Bitcoin and can refuse to honour tokens, go offline, or disappear.</p>
+<p><strong>Discovery.</strong> NIP-87 defines how mints announce themselves on Nostr (kind 38172) and how users recommend them (kind 38000) [2]. Recommendations can include a short review. NIP-87 deliberately defines no numeric rating.</p>
+<p><strong>What wallets do today.</strong> For Fanfares, I built mint discovery that collects NIP-87 announcements and recommendations, normalizes mint URLs so the same mint is not counted twice, and shows a community score. Because NIP-87 has no rating, the score is a display aid only, derived from volume:</p>
+<pre><code class="language-text">score = min(5, 2 + log2(2 × reviews + recommendations + 1))
+</code></pre>
+<p>A mint with no signals shows no score rather than a low one. Separately, the payment backend accepts locked e-cash only from mints that passed manual tests, and the wallet falls back to a short curated list when discovery returns nothing.</p>
+<p>That combination works, but it is a judgement call. Recommendation counts can be gamed with throwaway keys, a mint popular last year may be failing today, and none of it is measured.</p>
+<h2>Research questions</h2>
+<ol>
+<li><strong>Validity:</strong> Do social signals (recommendation and review counts, recommender reputation) agree with measured behaviour?</li>
+<li><strong>Measurement:</strong> Which cheap, non-custodial probes best predict a mint's reliability?</li>
+<li><strong>Robustness:</strong> How easily can each signal be inflated, and which weighting of recommenders resists it?</li>
+<li><strong>Presentation:</strong> How should a wallet show this so users make better choices without false precision?</li>
+</ol>
+<h2>Method</h2>
+<h3>Social signals</h3>
+<p>Collect kind 38000 and 38172 events from a fixed set of relays. For each recommender, compute a simple reputation from public data: account age, whether they are followed by accounts the user follows, and whether they have published anything besides recommendations. Compare raw counts with reputation-weighted counts.</p>
+<h3>Behavioural probes</h3>
+<p>For a panel of mints, probe regularly without holding meaningful funds:</p>
+<ul>
+<li><strong>Availability:</strong> the mint's info endpoint (NUT-06) [3] and key sets respond, and advertise the features a wallet needs.</li>
+<li><strong>Issuance:</strong> request a mint quote (NUT-04) [4] for a small amount and record response time.</li>
+<li><strong>Payout:</strong> with a small test balance, request melt quotes (NUT-05) [5] for invoices to a node the study controls, and pay some of them. Record success, routing failures, fee reserve compared with actual fee, and time to settle. This is the measurement that matters most, because it is the mint doing what users rely on it for.</li>
+<li><strong>Correctness:</strong> verify DLEQ proofs on issued tokens (NUT-12) [6], and use the state check (NUT-07) [7] to confirm spent tokens report spent.</li>
+</ul>
+<p>Test balances are kept to a few hundred sats per mint and withdrawn at the end.</p>
+<h3>Presentation study</h3>
+<p>Show users several versions of a mint picker: a single star score, separate social and measured signals, and plain-language statements such as "paid 49 of 50 test invoices in the last 30 days". Measure which mint they choose, and whether they can say afterwards what the information meant.</p>
+<h2>Analysis</h2>
+<ul>
+<li>Rank correlation between social signals and measured payout reliability.</li>
+<li>A comparison of raw counts, reputation-weighted counts, and measured reliability as predictors of later failures, using a held-out period.</li>
+<li>A simulated inflation attack: how many fresh keys are needed to move a mint into the top results under each weighting.</li>
+<li>Comprehension and choice quality across picker designs.</li>
+</ul>
+<h2>Expected contribution</h2>
+<p>An open dataset of mint behaviour over time, a recommender-weighting scheme with measured resistance to inflation, and a picker design that tells users what is known about a mint instead of compressing it into stars. If the results support it, the Fanfares mint picker will replace its volume-based score with measured, explainable signals.</p>
+<h2>Limitations and ethics</h2>
+<p>Probes measure a mint's behaviour toward small test payments, which may differ from its behaviour toward large ones. A mint that behaves well can still exit with its users' funds. No signal removes custody risk, and the picker must say so. Probe load will be kept low, and mint operators will be able to see the study's methodology and contact it.</p>
+<h2>References</h2>
+<ol>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/00.md">NUT-00: Notation, utilization, and terminology</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/87.md">NIP-87: Ecash Mint Discoverability</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/06.md">NUT-06: Mint information</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/04.md">NUT-04: Mint tokens</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/05.md">NUT-05: Melting tokens</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/legacy/12.md">NUT-12: Offline ecash signature validation</a>.</li>
+<li>Cashu contributors. <a href="https://github.com/cashubtc/nuts/blob/main/07.md">NUT-07: Token state check</a>.</li>
+<li>Chaum, D. Blind signatures for untraceable payments. <em>Advances in Cryptology: Proceedings of CRYPTO '82</em>, Springer, 1983.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

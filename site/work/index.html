@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Work · Iefan</title>
+<meta name="description" content="Projects by Iefan: Fanfares, NostrSync, Readout, Blossom paid storage, uWallet, and more, with what each one does and what is unfinished.">
+<link rel="canonical" href="https://iefan.net/work/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<h1>Work</h1>
+<p>The projects I have built or contributed to, newest first within each group. For shared projects I say what my part was. For unfinished ones I say what is missing.</p>
+
+<p>Jump to: <a href="#fanfares">Fanfares</a> · <a href="#blossom">Blossom paid storage</a> · <a href="#fanfares-index">Fanfares Index</a> · <a href="#nostrsync">NostrSync</a> · <a href="#readout">Readout</a> · <a href="#uwallet">uWallet</a> · <a href="#aithena">Aithena</a> · <a href="#solar-observatory">Solar Observatory</a> · <a href="#appcore">AppCore</a> · <a href="#passgen">PassGen</a></p>
+
+<hr>
+
+<h2>Fanfares and its infrastructure</h2>
+
+<h3 id="fanfares">Fanfares</h3>
+<p><strong>Role:</strong> core engineer, December 2024 to now. One of three main contributors.<br>
+<strong>Stack:</strong> Next.js, TypeScript, Cloudflare Workers, R2, Nostr, Lightning, Cashu.<br>
+<strong>Link:</strong> <a href="https://fanfares.io">fanfares.io</a></p>
+<p>A marketplace for music, podcasts, audiobooks, and writing on Nostr. Creators publish a public preview and encrypted paid content. Buyers pay creators directly in Bitcoin, and a purchase can be split between several recipients. Content is encrypted in the creator's browser before it is stored.</p>
+<p>My work, roughly in the order it happened:</p>
+<ul>
+<li>2025: digital signatures, referral links verified against real payments, client-side file encryption with IndexedDB storage, the podcast and audiobook publishing flows with multiple paid tracks, the R2 CDN with presigned uploads, AES-256-GCM encryption in Web Workers, FFmpeg in WebAssembly for audio, chunked uploads for large files, and an admin file manager with approval.</li>
+<li>Early 2026: the URL shortener, articles with paywalled sections and a Markdown editor, on-device image screening, the first Cashu wallet, and a fix for forged zap receipts showing content as paid.</li>
+<li>Mid 2026: mint discovery and community scoring, migration from a custodial wallet to Cashu, wallet reliability work, the move from FFmpeg to WebCodecs, relay and websocket stability, Quick Pay instant verification on client and server, and paid Blossom storage.</li>
+<li>Late 2026: Quick Pay recovery for partially paid splits, safe automatic retries for routing failures, a dedicated checkout page, and a prototype of sealed e-cash for recipients without a wallet.</li>
+</ul>
+<p>Write-ups: <a href="/blog/fanfares-preview-payment-access/">from preview to purchased access</a> · <a href="/blog/zap-receipt-that-said-paid/">the receipt that said paid</a> · <a href="/blog/when-is-it-safe-to-retry-a-payment/">safe payment retries</a> · <a href="/blog/audio-pipeline-ffmpeg-to-webcodecs/">the audio pipeline</a> · <a href="/blog/key-rotation-versioned-derivation/">time-based key selection</a> · <a href="/blog/three-tier-content-moderation-system/">moderation before encryption</a> · <a href="/blog/sealed-ecash-for-unprepared-recipients/">sealed e-cash proposal</a></p>
+
+<h3 id="blossom">Blossom paid storage</h3>
+<p><strong>Role:</strong> built the paid-storage extension, 2026.<br>
+<strong>Stack:</strong> Deno, Hono, LibSQL, Lightning.<br>
+<strong>Credit:</strong> built on the open-source <a href="https://github.com/hzrd149/blossom">Blossom</a> server and protocol by hzrd149 and contributors.</p>
+<p>Paid storage accounts for a content-addressed file server. A Nostr key buys storage, receives an expiring capacity grant, and uploads against it. Quota accounting counts stored bytes and bytes reserved by uploads still in progress, so two simultaneous uploads cannot both spend the same space.</p>
+<p>Write-up: <a href="/blog/blossom-accounting-for-paid-storage/">accounting for the storage you sell</a></p>
+
+<h3 id="fanfares-index">Fanfares Index</h3>
+<p><strong>Role:</strong> sole author, November 2026.<br>
+<strong>Stack:</strong> Node, built-in SQLite, server-sent events, plain ES modules.<br>
+<strong>Source:</strong> private repository.</p>
+<p>A crawler, store, JSON API, and explorer that rebuild every public release, payment, comment, and profile on Fanfares from Nostr relays alone. Raw signed events are the only source of truth, and every other table is derived from them.</p>
+<p>Write-up: <a href="/blog/fanfares-index-reading-a-marketplace-from-relays/">reading a marketplace back from the relays</a></p>
+
+<h2>Independent projects</h2>
+
+<h3 id="nostrsync">NostrSync</h3>
+<p><strong>Role:</strong> sole author, September 2023 to now.<br>
+<strong>Stack:</strong> plain JavaScript, WebSockets, Web Workers, installable web app.<br>
+<strong>Link:</strong> <a href="https://github.com/iefanx/NostrSync">github.com/iefanx/NostrSync</a></p>
+<p>Downloads a backup of your Nostr events from hundreds of relays and rebroadcasts them, entirely in the browser, with no account and no access to your private key. Backups are JSON Lines files built in a worker so large histories do not crash the tab.</p>
+<p>Write-up: <a href="/blog/nostrsync-backing-up-your-nostr-history/">your Nostr history is only as safe as the relays that kept it</a> · Research: <a href="/blog/how-many-relays-remember-you/">how many relays remember you?</a></p>
+
+<h3 id="readout">Readout</h3>
+<p><strong>Role:</strong> sole author, 2026.<br>
+<strong>Stack:</strong> Kotlin, Jetpack Compose, Room, Android text-to-speech. An earlier prototype was written in Flutter.<br>
+<strong>Link:</strong> <a href="https://github.com/iefanx/readit-new">github.com/iefanx/readit-new</a></p>
+<p>An Android reader that turns PDFs, EPUBs, Word documents, and web articles into something you can read or listen to. It handles reading order, speech chunking that never splits a Unicode character, and recovery after an interrupted import. Documents and reading progress stay on the device. Online translation is optional and clearly marked.</p>
+<p>Write-up: <a href="/blog/readout-reading-is-a-systems-problem/">reading is a systems problem</a> · Research: <a href="/blog/document-narration-fidelity/">what survives the journey from document to speech?</a></p>
+
+<h3 id="uwallet">uWallet</h3>
+<p><strong>Role:</strong> sole author, in progress since November 2026. Not yet published.<br>
+<strong>Stack:</strong> React, TypeScript, Vite; Chrome extension with WXT, Preact, and the Breez Spark SDK.</p>
+<p>A local-first Bitcoin wallet that uses a Nostr account as its identity, Cashu mints for everyday balances, and Spark for self-custody. A Chrome extension version is a self-custodial Lightning wallet with an encrypted vault and a payment journal. Both are working prototypes on small mainnet balances, with known gaps, and are not audited.</p>
+<p>Related research: <a href="/blog/judging-a-cashu-mint/">judging a Cashu mint before trusting it with money</a></p>
+
+<h3 id="aithena">Aithena</h3>
+<p><strong>Role:</strong> sole author, 2024 to now.<br>
+<strong>Stack:</strong> Gemini, on-device speech recognition and text-to-speech; Kotlin on Android.</p>
+<p>A voice assistant using a fine-tuned Gemini model, with speech recognition and speech synthesis on the device. In 2026 I built an Android version, AthenaAgent, and I am experimenting with a fully local version based on Google's on-device AI tooling.</p>
+
+<h3 id="solar-observatory">Solar Observatory</h3>
+<p><strong>Role:</strong> sole author, 2026.<br>
+<strong>Stack:</strong> Three.js, WebGL shaders.<br>
+<strong>Link:</strong> <a href="https://iefanx.github.io/solar-observatory/">live site</a> · <a href="https://github.com/iefanx/solar-observatory">source</a></p>
+<p>An interactive 3D solar system with a textured Earth and Moon and 14,999 real asteroid orbits, positioned by a Kepler solver running on the GPU with local ephemerides.</p>
+
+<h3 id="appcore">AppCore</h3>
+<p><strong>Role:</strong> sole author, 2024.<br>
+<strong>Link:</strong> <a href="https://github.com/iefanx/AppCore">github.com/iefanx/AppCore</a></p>
+<p>An offline-first Android launcher for storing, organizing, and running the apps and websites you use most. No trackers, open source.</p>
+
+<h3 id="passgen">PassGen</h3>
+<p><strong>Role:</strong> sole author, 2024.<br>
+<strong>Link:</strong> <a href="https://github.com/iefanx/PassGen">github.com/iefanx/PassGen</a></p>
+<p>An offline password generator and secret manager with text encryption and a local database.</p>
+
+<h2>Earlier work</h2>
+<p>I started writing software around 2020. My first projects of my own came in 2022, and in January 2023 I started building on Nostr with Nostryfied, a service for verified Nostr identities on a domain (NIP-05). That year I built a series of Nostr tools, including NostrNet and its Android build, a Lightning paywall dashboard (Zapit), link and note tools, and browser extensions. In 2024 I built a series of AI chat and voice experiments, including in-browser language models with WebGPU. Most of these were stepping stones, and their repositories are on <a href="https://github.com/iefanx">GitHub</a>.</p>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

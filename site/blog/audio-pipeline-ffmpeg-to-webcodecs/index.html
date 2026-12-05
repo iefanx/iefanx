@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Compress, encrypt, upload: a browser audio pipeline · Iefan</title>
+<meta name="description" content="How Fanfares processes podcasts, music, and audiobooks entirely in the browser, and why we replaced a 31 MB FFmpeg build with WebCodecs.">
+<link rel="canonical" href="https://iefan.net/blog/audio-pipeline-ffmpeg-to-webcodecs/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Compress, encrypt, upload: a browser audio pipeline</h1>
+<p>5 December 2026 · Case study · Web Platform, Audio, Encryption</p>
+<p><em>How Fanfares processes podcasts, music, and audiobooks entirely in the browser, and why we replaced a 31 MB FFmpeg build with WebCodecs.</em></p>
+
+<h2>The job</h2>
+<p>A creator publishing an audiobook on Fanfares might upload twenty chapters, each hundreds of megabytes, some of them paid. Before any of that reaches storage, three things have to happen:</p>
+<ol>
+<li><strong>Compress</strong> each file to a consistent, streamable format.</li>
+<li><strong>Encrypt</strong> the paid tracks, so the server stores only ciphertext.</li>
+<li><strong>Upload</strong> the results reliably, even over a flaky connection.</li>
+</ol>
+<p>All three happen in the creator's browser. The server never sees unencrypted paid audio, which is the point. But it means the browser is doing work usually done by a media server. This note follows how that pipeline evolved over about a year and what each version taught us.</p>
+<h2>Version 1: FFmpeg in WebAssembly</h2>
+<p>The first pipeline used FFmpeg compiled to WebAssembly (ffmpeg.wasm) [1]. It is the obvious choice: FFmpeg reads nearly every format, and running it in the browser means no media server.</p>
+<p>Getting it production-ready took work. The build had to load differently in development and production. Long audiobooks needed several files processed concurrently with honest per-file progress. Users needed protection against navigating away mid-conversion and losing their work.</p>
+<p>It worked, but the costs added up:</p>
+<ul>
+<li><strong>Size.</strong> The FFmpeg core was about 31 MB of WebAssembly. Every creator downloaded it before they could publish anything, and we needed fallback hosting for when the primary copy failed to load.</li>
+<li><strong>Memory.</strong> ffmpeg.wasm works on an in-memory file system. Large files meant large copies in memory.</li>
+<li><strong>Speed.</strong> Everything runs in software. The browser often has hardware media encoders that FFmpeg in WebAssembly cannot use.</li>
+</ul>
+<h2>Making large files survive</h2>
+<p>Before replacing FFmpeg, we fixed the upload side, because large files were failing for reasons unrelated to compression.</p>
+<p><strong>Chunk encrypted files.</strong> A single 800 MB upload is fragile. One dropped connection and it starts over, and some platforms time out long requests. Large encrypted files are now split into chunks, uploaded separately, and reassembled when played. The Nostr event that publishes the content lists the chunks. The maximum audio size went up to 1 GB.</p>
+<p><strong>Move heavy work off the page.</strong> Hashing and encrypting hundreds of megabytes on the main thread freezes the interface. That work moved to a Web Worker, so the page stays responsive and can show progress for each stage.</p>
+<p><strong>Encrypt with the platform's own crypto.</strong> Paid tracks are encrypted with AES-256-GCM through the Web Crypto API [2], in that worker. Each encryption uses a fresh random 12-byte nonce, stored at the start of the ciphertext. GCM is authenticated, so a tampered or truncated file fails to decrypt instead of producing noise.</p>
+<p><strong>Retry chunks, not files.</strong> Chunk uploads moved to <code>fetch</code> with retries per chunk, so a failure costs one chunk, not the whole upload.</p>
+<p><strong>Skip work that is already done.</strong> If a file is already in a suitable codec, re-encoding it only costs time and quality. The pipeline probes the input and copies it through when it can, and shows which files were skipped.</p>
+<h2>Version 2: WebCodecs</h2>
+<p>The second pipeline replaced ffmpeg.wasm with MediaBunny [3], a TypeScript media toolkit built on the browser's WebCodecs API [4]. WebCodecs gives JavaScript direct access to the browser's own audio and video encoders and decoders, including hardware ones where available.</p>
+<p>The core of the new compressor is short. It reads any supported input, converts the primary audio track to AAC at 128 kbps, and writes a raw ADTS stream. That is a good balance of size and quality for both speech and music. Encoders for formats the browser lacks, such as AAC and AC-3 on some platforms, are registered as small add-on packages.</p>
+<p>The change removed about 6,700 lines, mostly the vendored FFmpeg core, and added about 700. In practice:</p>
+<ul>
+<li><strong>No 31 MB download</strong> before a creator can publish.</li>
+<li><strong>No fallback hosting</strong> for the WebAssembly core.</li>
+<li><strong>Native encoders</strong> do the work wherever the browser has them.</li>
+<li><strong>Simpler cancellation and progress.</strong> Conversion reports progress as a number from 0 to 1, and queued jobs can be cancelled cleanly.</li>
+</ul>
+<h2>Small details that mattered</h2>
+<p><strong>Report the type you produced, not the type the filename suggests.</strong> After the switch, previews were published with a MIME type of <code>audio/mp4</code>, because the type was guessed from the <code>.aac</code> extension. The bytes were raw ADTS, <code>audio/aac</code>, and a player that trusts the declared type can refuse the file. The fix takes the type from the processed file, not its name.</p>
+<p><strong>Repair metadata from the output.</strong> Durations calculated before transcoding can be wrong afterwards. The edit flow now re-reads duration from the processed audio and repairs it.</p>
+<h2>Lessons</h2>
+<ul>
+<li><strong>Use the platform first.</strong> WebAssembly ports of native tools are a great way to start. When the browser grows a native API for the same job, moving to it usually wins on size, speed, and simplicity.</li>
+<li><strong>Treat large files as a separate problem.</strong> Chunking, workers, and per-chunk retries fixed more failed uploads than any change to the codec.</li>
+<li><strong>Client-side encryption makes the client the media server.</strong> If the server must never see plaintext, every step before encryption has to be fast and reliable in a browser tab.</li>
+</ul>
+<h2>References</h2>
+<ol>
+<li>ffmpeg.wasm contributors. <a href="https://github.com/ffmpegwasm/ffmpeg.wasm">ffmpeg.wasm: FFmpeg for browser, powered by WebAssembly</a>.</li>
+<li>W3C. <a href="https://www.w3.org/TR/webcrypto-2/">Web Cryptography Level 2</a>, AES-GCM.</li>
+<li>MediaBunny contributors. <a href="https://mediabunny.dev/">MediaBunny</a>.</li>
+<li>W3C. <a href="https://www.w3.org/TR/webcodecs/">WebCodecs</a>.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

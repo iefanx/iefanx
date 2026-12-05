@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Readout: reading is a systems problem · Iefan</title>
+<meta name="description" content="Inside an Android reader where document structure, Unicode, speech playback, and interrupted imports meet.">
+<link rel="canonical" href="https://iefan.net/blog/readout-reading-is-a-systems-problem/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Readout: reading is a systems problem</h1>
+<p>30 September 2026 · Case study · Reading &amp; Listening, Android, Local-First</p>
+<p><em>Inside an Android reader where document structure, Unicode, speech playback, and interrupted imports meet.</em></p>
+
+<h2>The experience behind the architecture</h2>
+<p>A document reader starts with a familiar promise: open a file and continue reading. A listening companion extends that promise: turn the text into speech, pause it, and return without losing your place.</p>
+<p>Readout is an Android application built around that experience. Its documented stack combines Kotlin, Jetpack Compose, Room, and the Android text-to-speech subsystem. The interesting engineering work happens between those components: extracting a sensible reading order, tracking position, and keeping narration aligned with the text.</p>
+<p>This is a case study of the current implementation and project documentation. It does not report a usability study or a measured performance improvement.</p>
+<h2>Import is more than opening a file</h2>
+<p>Different formats carry different kinds of structure. An EPUB describes a reading order through its package and spine. A DOCX document stores text in runs that can contain preserved spaces, tabs, and line breaks. A PDF may offer an extractable text layer, but that alone does not guarantee a natural reading order.</p>
+<p>Readout has format-aware ingestion for PDF, EPUB, DOCX, plain text, and web articles. The design separates source-format parsing from the reading and listening surface. That gives both modes a shared representation of the extracted content.</p>
+<p>The limitation matters too: text-layer extraction is not the same as optical character recognition. A scanned page needs additional handling. A clean-looking extraction can still require review when the source uses columns or unusual layout.</p>
+<h2>Text has more than one size</h2>
+<p>A speech engine may limit input length. A string can be measured as UTF-16 code units, Unicode code points, or UTF-8 bytes, and these are not interchangeable.</p>
+<p>Readout’s speech chunking implementation provides separate character and UTF-8 byte limits. It advances by code point, avoiding a split inside a surrogate pair, and prefers whitespace boundaries when possible. That is a specific implementation choice with a useful boundary: preserving code points does not automatically preserve every grapheme cluster, such as a sequence of characters that displays as one symbol.</p>
+<p>Speech preparation also has to preserve meaning. A decimal, timestamp, abbreviation, or word in another language should not be casually rewritten just because a voice engine finds it awkward. Normalization is part of the content pipeline, not a cosmetic step at the end.</p>
+<h2>Listening is a stateful interface</h2>
+<p>The documented playback design includes sentence-level narration, speech input splitting, a stall watchdog, speed controls, and interruption handling. Audio focus and headphone disconnect behavior matter because listening takes place alongside other phone activity.</p>
+<p>A useful model keeps the document position separate from a provider’s transient playback state. Changing a voice, pausing, or recovering from a failed synthesis request should not silently change which passage the reader is following.</p>
+<p>Optional translation introduces another asynchronous operation. Readout’s documentation describes generational request tokens so a response from an earlier document or language selection does not become the active result after the reader moves on.</p>
+<h2>Recovery belongs in the product</h2>
+<p>The application uses Room for persistent document and reading state. Its import queue has a durable journal so interrupted batch imports have a recovery path. Backups are also treated as structured data operations rather than an uncontrolled file copy.</p>
+<p>These are ordinary features with systems consequences. A reader notices them when an import is interrupted, an app process disappears, or a long document is opened again. Reliability is often the absence of a frustrating surprise.</p>
+<h2>Local-first needs a clear boundary</h2>
+<p>Documents and reading progress are stored on the device. Optional online translation sends text to translation providers, and voice engines can have network-dependent modes. The project’s privacy documentation distinguishes these features from local reading and describes an offline-only voice preference.</p>
+<p>That distinction is more useful than a blanket claim that every feature is always offline. Readers should be able to tell when a feature adds a network dependency.</p>
+<h2>The next question</h2>
+<p>The implementation raises a good research question: how much meaning survives the path from imported document to spoken passage? A correctness benchmark would examine omitted text, reordered paragraphs, Unicode boundaries, and meaningful numeric expressions before judging voice quality.</p>
+<p>The <a href="/blog/document-narration-fidelity/">document narration research proposal</a> turns that question into an evaluation plan. The <a href="/work/#readout">workbench overview</a> places it alongside the rest of the project.</p>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

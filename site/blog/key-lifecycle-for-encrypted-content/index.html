@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Key rotation without losing the past · Iefan</title>
+<meta name="description" content="A design proposal for explicit key epochs, envelope encryption, and recoverable content migration.">
+<link rel="canonical" href="https://iefan.net/blog/key-lifecycle-for-encrypted-content/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Key rotation without losing the past</h1>
+<p>30 September 2026 · Draft proposal · Cryptography, Key Management, Distributed Systems</p>
+<p><em>A design proposal for explicit key epochs, envelope encryption, and recoverable content migration.</em></p>
+<p><strong>Research question:</strong> Can wrapping keys be rotated safely while reads, writes, and restores continue?<br>
+<strong>Method:</strong> Architecture proposal · fault injection<br>
+<strong>Evaluation:</strong> Crash recovery, metadata binding, retirement criteria</p>
+<p><em>This is a research proposal. It describes a question and how to test it, and does not report results.</em></p>
+
+<h2>Abstract</h2>
+<p>Encrypted content needs a lifecycle longer than any one operational key. This proposal examines how a service could rotate wrapping keys while retaining access to historical content, without treating a client-provided timestamp as authority. The proposed design combines randomly generated content keys, authenticated envelopes, explicit key identifiers, and a resumable migration journal. It offers a threat model and an evaluation plan; it does not report implementation results or a security proof.</p>
+<h2>Research question</h2>
+<p>Can an encrypted content service migrate wrapping keys safely while readers and writers operate concurrently, including after crashes or delayed replication?</p>
+<p>The target is content stored for long periods with changing device membership. Rotating an operational secret is useful, but recovery and revocation are different goals. Preserving historical decryption may conflict with erasing historical access. A design must say which goal it serves.</p>
+<h2>Threat model and boundaries</h2>
+<p>Assume an attacker can read the storage database, replay old object versions, and interrupt migration. Assume clients may submit arbitrary timestamps. A trusted key service authorizes unwrap operations. The proposal does not protect content already copied by an authorized reader or prevent a compromised active key service from revealing keys.</p>
+<p>A key epoch identifies a specific wrapping key. It is separate from the object creation time and the schema version. Explicit identifiers reduce ambiguity when clocks disagree, writes arrive late, or an object is imported from another service.</p>
+<h2>Proposed envelope</h2>
+<p>For each new object, generate a fresh random content encryption key using a cryptographically secure random source. Encrypt with an established authenticated encryption library. Follow that library’s nonce requirements; do not invent a nonce from an untrusted timestamp.</p>
+<p>Store the payload alongside an envelope containing:</p>
+<ul>
+<li>An immutable object identifier and tenant identifier.</li>
+<li>The schema and authenticated encryption algorithm versions.</li>
+<li>A wrapping key identifier and wrapped content key.</li>
+<li>Nonces, authentication tags, and an envelope revision.</li>
+</ul>
+<p>Bind the object and tenant identifiers into authenticated associated data. Use canonical serialization so independent implementations authenticate identical bytes. Authenticate envelope metadata as part of the wrapping operation too. Wrapping a key is a cryptographic operation, not simply serializing it under a new identifier.</p>
+<p>If derivation is required for separate purposes, use established domain separation with an unambiguous context. RFC 5869 is the relevant HKDF specification [1]. Derived keys still depend on the confidentiality of their source key; derivation does not erase that dependency.</p>
+<h2>Migration as a state machine</h2>
+<p>New writes use the active wrapping epoch. Readers resolve the explicit identifier in the envelope. A migration worker unwraps each content key under its old wrapping key, rewraps it under the new one, and commits the envelope revision with a compare-and-swap operation.</p>
+<p>The ciphertext can remain unchanged because the content key remains unchanged. This is appropriate for routine wrapping-key rotation. If the content key itself was exposed, rewrapping does not repair the exposure; the payload must be re-encrypted with a new content key, and already copied plaintext remains exposed.</p>
+<p>Use these conceptual states:</p>
+<pre><code class="language-text">OLD_ENVELOPE → NEW_ENVELOPE_COMMITTED → OLD_KEY_RETIREMENT_ELIGIBLE
+</code></pre>
+<p>Key retirement is a global decision. It must account for replicas, backups, offline clients, and disaster recovery. An object-level success counter cannot establish that every retained copy has migrated. An authenticated revision alone also cannot prevent rollback unless the reader has an independent source of freshness, such as a trusted revision registry.</p>
+<h2>Evaluation plan</h2>
+<p>Build a prototype with an append-only migration journal and fault injection at each persistence boundary. Generate objects with multiple tenants and concurrent writers. Verify that interrupted jobs resume, conflicting revisions are retried, and a key identifier cannot be substituted across tenants.</p>
+<p>Measure migration throughput, unwrap service load, reader tail latency, and the maximum interval in which both epochs must remain accessible. Publish environment details, workload generation scripts, and all failures alongside measurements. Test restores from backups created before, during, and after migration.</p>
+<p>Success means that every recoverable state has an explicit read or recovery path. It does not mean uninterrupted availability under every failure.</p>
+<h2>Limitations and next steps</h2>
+<p>This architecture retains access through the key service. It does not provide forward secrecy for stored content while old content keys remain recoverable. Stronger historical erasure requires a different retention policy, and potentially deletion of keys and recoverable backups.</p>
+<p>The next step is a prototype and review of the metadata binding, rollback model, and retirement criteria. No benchmarks have been performed for this proposal.</p>
+<h2>References</h2>
+<ol>
+<li>Krawczyk, H. and Eronen, P. <a href="https://www.rfc-editor.org/rfc/rfc5869">RFC 5869: HMAC-based Extract-and-Expand Key Derivation Function</a>, 2010.</li>
+<li>Barnes, R. et al. <a href="https://www.rfc-editor.org/rfc/rfc9420">RFC 9420: The Messaging Layer Security Protocol</a>, 2023. A related reference for epoch-based group security; not a specification for the storage proposal above.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

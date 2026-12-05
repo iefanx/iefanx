@@ -41,6 +41,20 @@ npm run dev
 npm run build
 ```
 
+## Plain HTML version
+
+`site/` holds a plain HTML version of the site, with no framework and no JavaScript.
+It uses the same Markdown articles as the Astro site.
+
+```sh
+npm run build:plain    # regenerate article pages, indexes, RSS, and sitemap in site/
+npm run preview:plain  # serve site/ at http://localhost:4322
+```
+
+`site/index.html` and `site/work/index.html` are written by hand; everything under
+`site/blog/` and `site/research/` is generated. `site/style.css` holds the layout
+rules. This version is not deployed; Vercel builds the Astro site.
+
 ## Research integrity
 
 Research drafts are proposals, not peer-reviewed publications. Include an abstract,

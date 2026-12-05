@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NostrSync: your Nostr history is only as safe as the relays that kept it · Iefan</title>
+<meta name="description" content="Notes from building and maintaining a browser tool, since 2023, that downloads a backup of your Nostr events and rebroadcasts them to hundreds of relays.">
+<link rel="canonical" href="https://iefan.net/blog/nostrsync-backing-up-your-nostr-history/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>NostrSync: your Nostr history is only as safe as the relays that kept it</h1>
+<p>5 December 2026 · Case study · Nostr, Data Ownership, Web Platform</p>
+<p><em>Notes from building and maintaining a browser tool, since 2023, that downloads a backup of your Nostr events and rebroadcasts them to hundreds of relays.</em></p>
+
+<h2>Owning your keys is not owning your data</h2>
+<p>On Nostr, your identity is a key pair. No company can take your account away, because there is no account, only a key. That is a real kind of ownership.</p>
+<p>Your posts are a different story. They live on relays, servers run by whoever chooses to run them. A relay can go offline, delete old events to save space, or ban you. Your notes are signed by you, so nobody can forge them, but nothing guarantees anyone keeps them.</p>
+<p>I built <a href="https://github.com/iefanx/NostrSync">NostrSync</a> in 2023 to close that gap. It does two things:</p>
+<ol>
+<li><strong>Back up.</strong> Find every event you have published, and every event that mentions you, across as many relays as possible, and download them as a file.</li>
+<li><strong>Rebroadcast.</strong> Send your events, from the relays or from a backup file, to relays that do not have them yet.</li>
+</ol>
+<p>It runs entirely in the browser. There is no server, no account, and nothing to trust with your key, because backup only needs your public key and rebroadcasting only sends events you already signed.</p>
+<h2>Finding your events</h2>
+<p>Nostr has no global index. To find your history, you have to ask relays one by one. NostrSync sends each relay two filters, as defined in NIP-01 [1]:</p>
+<pre><code class="language-json">[{ "authors": ["&#x3C;your pubkey>"] }, { "#p": ["&#x3C;your pubkey>"] }]
+</code></pre>
+<p>The first finds everything you wrote. The second finds replies, mentions, reactions, and zaps that tag you.</p>
+<p>A few rules keep the result useful:</p>
+<ul>
+<li><strong>Deduplicate by event ID.</strong> The same event comes back from dozens of relays. Each is stored once.</li>
+<li><strong>Skip other people's contact lists.</strong> A kind 3 event from someone who follows you tags you, but it is their whole follow list, often very large, and not yours to back up.</li>
+<li><strong>Stop on silence.</strong> A relay that sends nothing for 10 seconds is closed. A relay that sends <code>EOSE</code> (end of stored events) is done.</li>
+</ul>
+<h2>Asking 300 relays without melting the browser</h2>
+<p>The relay list comes from a scored directory of public relays, with a bundled copy as a fallback. It also adds the relays listed in your own relay list (NIP-65) [3] and any you add yourself. A typical run talks to more than 300 relays.</p>
+<p>Opening 300 WebSockets at once is a good way to hang a phone. NostrSync uses a sliding-window pool instead: a fixed number of connections at a time, and as soon as one relay finishes, the next one in the queue starts. Throughput stays high without a burst of connections.</p>
+<p>The interface was its own bottleneck. Rebuilding the status list for hundreds of relays many times a second, as events streamed in, made the page sluggish. Status updates are now batched and redrawn at most every half second.</p>
+<h2>Making a backup file that does not crash the tab</h2>
+<p>A heavy Nostr user can have hundreds of thousands of events. Building one giant JSON string to download can exhaust a tab's memory.</p>
+<p>Backups are written as JSON Lines: one event per line [2]. The file is built as a chain of small blobs instead of one large string, and serialization runs in a Web Worker so the page stays responsive. JSON Lines is also easy for other tools to stream, which matters for a format meant to outlive the tool that made it.</p>
+<h2>Rebroadcasting politely</h2>
+<p>Sending many thousands of events to a relay as fast as possible gets you rate-limited, or disconnected, or both.</p>
+<p>The broadcaster sends events in batches and watches the socket's <code>bufferedAmount</code>. When more than 512 KB is waiting to go out, it pauses until the buffer drains. It yields to the browser's event loop between batches, and the pace and the number of simultaneous connections are adjustable. Being polite to relays is not just manners. It is how the rebroadcast actually lands.</p>
+<h2>What three years of maintenance taught me</h2>
+<ul>
+<li><strong>The network changes underneath you.</strong> Relays come and go constantly. A hard-coded relay list goes stale within months. A scored directory plus a fallback has held up far better.</li>
+<li><strong>Browsers are capable, but you have to respect their limits.</strong> Most of the work since the first version has been performance: connection pools, batched UI updates, workers, and streaming file output.</li>
+<li><strong>Ownership needs tooling.</strong> A protocol that lets you own your data still needs tools that make owning it practical. A backup you can make in one click is worth more than one that needs a script.</li>
+</ul>
+<h2>Open questions</h2>
+<p>NostrSync answers "where are my events now?" for one person at one moment. It does not answer how durable Nostr storage is in general: how many relays hold a typical event, and how fast that number decays. I wrote that up as a <a href="/blog/how-many-relays-remember-you/">research proposal</a>.</p>
+<h2>References</h2>
+<ol>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">NIP-01: Basic protocol flow description</a>.</li>
+<li><a href="https://jsonlines.org/">JSON Lines</a>.</li>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/65.md">NIP-65: Relay List Metadata</a>.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

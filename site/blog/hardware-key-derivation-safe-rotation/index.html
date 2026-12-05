@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Deriving content keys from hardware, and rotating everything else · Iefan</title>
+<meta name="description" content="How to use a hardware device as a stable root for content keys, so the keys people actually handle can be rotated without re-encrypting old content.">
+<link rel="canonical" href="https://iefan.net/blog/hardware-key-derivation-safe-rotation/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Deriving content keys from hardware, and rotating everything else</h1>
+<p>7 November 2025 · Technical note · Hardware Security, Cryptography, Key Management<br>Revised 5 December 2026</p>
+<p><em>How to use a hardware device as a stable root for content keys, so the keys people actually handle can be rotated without re-encrypting old content.</em></p>
+
+<h2>The problem</h2>
+<p>Encrypted content outlives the keys around it. A password gets reused, a backup file leaks, a laptop is stolen. When that happens you want to rotate the exposed secret. But if that secret is the one every content key was derived from, rotating it either breaks access to everything encrypted before, or forces you to decrypt and re-encrypt all of it.</p>
+<p>The way out is to separate two jobs that are often given to one key:</p>
+<ul>
+<li>A <strong>root</strong> that content keys are derived from. It should never change and never leave protected hardware.</li>
+<li>A <strong>wrapping key</strong> that people and services handle day to day. It should be cheap to rotate.</li>
+</ul>
+<p>This note describes that split using a hardware device as the root, the choices that make it safe, and the ways it can go wrong.</p>
+<h2>Derive content keys from the device, not from a password</h2>
+<p>For each piece of content, derive a content encryption key (CEK) from something only the device can produce, bound to that content's identifier:</p>
+<pre><code class="language-text">secret = device_operation("cek-v1" || content_id)
+CEK    = HKDF-SHA256(ikm = secret, salt = content_id, info = "cek-v1", L = 32)
+</code></pre>
+<p>HKDF (RFC 5869) turns the device output into a uniformly random 256-bit key and gives domain separation through <code>info</code> [1]. The content itself is encrypted with an authenticated cipher such as AES-256-GCM, with a fresh random 96-bit nonce per encryption [2].</p>
+<p>The device secret never leaves the hardware. Anyone who wants a CEK has to ask the device, which means asking the person holding it.</p>
+<h2>Which device operation to use</h2>
+<p>The safety of the whole design depends on what <code>device_operation</code> is.</p>
+<p><strong>Best: a keyed PRF.</strong> Many security keys support the CTAP2 <code>hmac-secret</code> extension, exposed in browsers as the WebAuthn <code>prf</code> extension [3][4]. The device computes an HMAC with a key it never exports, over input you choose. The output is secret, deterministic, and made for exactly this purpose. If your hardware offers it, use it.</p>
+<p><strong>Acceptable: ECDH.</strong> If the device can do X25519 or secp256k1 key agreement, compute a shared secret with a fixed public point per content item and feed that to HKDF. The output is secret as long as the device key is.</p>
+<p><strong>Use with care: a signature.</strong> Some devices can only sign. You can feed a signature into HKDF, but two conditions must hold:</p>
+<ol>
+<li><strong>The signature must be deterministic.</strong> Ed25519 is deterministic by design [5]. ECDSA is deterministic only with RFC 6979 nonces [6]. BIP-340 Schnorr signatures recommend fresh auxiliary randomness, so the same message can produce different signatures and a different key each time [7]. Check before you build on it.</li>
+<li><strong>The signature must stay secret.</strong> Signatures are normally public. If the device will sign <code>"cek-v1" || content_id</code> for any application that asks, then any application can get the key. Use a dedicated key or derivation path for this purpose, a message prefix no other protocol uses, and never publish these signatures.</li>
+</ol>
+<h2>Rotation becomes routine</h2>
+<p>With CEKs derived from the device, the secret people actually handle can be a wrapping key (KEK). It encrypts copies of CEKs so content can be opened without the device present, for example on a server that streams to paying customers.</p>
+<p>When a KEK is exposed:</p>
+<ol>
+<li>Generate a new KEK.</li>
+<li>Ask the device to re-derive each CEK, or unwrap it with the old KEK.</li>
+<li>Wrap each CEK under the new KEK and record the new key identifier.</li>
+<li>Keep both wrapped copies for a transition period, then delete the old ones.</li>
+</ol>
+<p>The ciphertext never changes, because the CEK never changes. This is the important property: rotation costs one small wrap per item, not a full re-encryption.</p>
+<h2>Record how every key was made</h2>
+<p>Store a small envelope next to each item:</p>
+<pre><code class="language-text">version, content_id, derivation = "prf-hmac-sha256+hkdf",
+device_key_id, kek_id, wrapped_cek, nonce
+</code></pre>
+<p>Bind <code>content_id</code> and <code>version</code> into the cipher's associated data, so an envelope cannot be moved onto other content. With the derivation method written down, you can change algorithms later without guessing how old items were made.</p>
+<h2>What this does not fix</h2>
+<ul>
+<li><strong>Losing the device loses the root.</strong> Either keep a backup root (a second device enrolled at setup, or a split backup using Shamir's secret sharing), or accept that wrapped copies are the only way back in.</li>
+<li><strong>A compromised device compromises everything</strong> derived from it. Rotating a KEK does nothing here. The only remedy is to re-encrypt content under a new root.</li>
+<li><strong>Rotation does not revoke access to keys already handed out.</strong> Anyone who received a CEK can still use it. Revoking access means re-encrypting.</li>
+</ul>
+<h2>Summary</h2>
+<p>Make the hardware the stable root, derive content keys from it with a keyed PRF where possible, and give the rotatable job to a separate wrapping key. Then rotating a leaked secret becomes an operation you can run on a Tuesday afternoon, not a migration.</p>
+<p>I later applied a version of this idea, keeping old content readable through key changes, to <a href="/blog/key-rotation-versioned-derivation/">time-based keyset selection</a>, and wrote up the open questions as a <a href="/blog/key-lifecycle-for-encrypted-content/">research proposal</a>.</p>
+<h2>References</h2>
+<ol>
+<li>Krawczyk, H. and Eronen, P. <a href="https://www.rfc-editor.org/rfc/rfc5869">RFC 5869: HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</a>, 2010.</li>
+<li>Dworkin, M. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">NIST SP 800-38D: Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a>, 2007.</li>
+<li>FIDO Alliance. <a href="https://fidoalliance.org/specs/fido-v2.1-ps-20210615/fido-client-to-authenticator-protocol-v2.1-ps-20210615.html">Client to Authenticator Protocol (CTAP) 2.1</a>, <code>hmac-secret</code> extension.</li>
+<li>W3C. <a href="https://www.w3.org/TR/webauthn-3/">Web Authentication Level 3</a>, pseudo-random function (<code>prf</code>) extension.</li>
+<li>Josefsson, S. and Liusvaara, I. <a href="https://www.rfc-editor.org/rfc/rfc8032">RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA)</a>, 2017.</li>
+<li>Pornin, T. <a href="https://www.rfc-editor.org/rfc/rfc6979">RFC 6979: Deterministic Usage of DSA and ECDSA</a>, 2013.</li>
+<li>Wuille, P., Nick, J. and Ruffing, T. <a href="https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki">BIP-340: Schnorr Signatures for secp256k1</a>, 2020.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

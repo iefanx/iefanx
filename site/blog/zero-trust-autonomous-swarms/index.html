@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Authenticated coordination for small robot teams · Iefan</title>
+<meta name="description" content="A proposal for separating device identity, coordination, and physical safety under unreliable communication.">
+<link rel="canonical" href="https://iefan.net/blog/zero-trust-autonomous-swarms/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Authenticated coordination for small robot teams</h1>
+<p>18 May 2026 · Draft proposal · Robotics, Embedded Security, Coordination</p>
+<p><em>A proposal for separating device identity, coordination, and physical safety under unreliable communication.</em></p>
+<p><strong>Research question:</strong> How can a small robot team coordinate safely over unreliable communication?<br>
+<strong>Method:</strong> Simulation proposal · adversarial scenarios<br>
+<strong>Evaluation:</strong> Safe fallback, stale-state rejection, task completion</p>
+<p><em>This is a research proposal. It describes a question and how to test it, and does not report results.</em></p>
+
+<h2>Abstract</h2>
+<p>Small robot teams must coordinate over unreliable links while remaining safe when messages are missing or malicious. This proposal separates authenticated messaging from agreement and physical control. It defines an evaluation agenda for command provenance, stale-state rejection, and local fail-safe behavior. It does not introduce a proven consensus protocol or report hardware benchmarks.</p>
+<h2>Problem statement</h2>
+<p>A valid signature establishes message provenance under its key assumptions. It does not establish that a sensor reading is true or that a proposed maneuver is safe. Likewise, collecting signatures is not a complete consensus protocol: ordering, conflicting proposals, membership, view changes, and progress require explicit definitions.</p>
+<p>The question is whether a small team can retain useful coordination while rejecting stale or unauthorized commands and maintaining local safety during partitions.</p>
+<h2>System boundaries</h2>
+<p>Treat the design as three components:</p>
+<ol>
+<li>A provisioned identity and authenticated message layer.</li>
+<li>A coordination layer with defined membership and ordering rules.</li>
+<li>A local safety controller that can reject unsafe actions independently.</li>
+</ol>
+<p>Hardware key protection reduces some extraction risks but does not guarantee honest firmware or sensors. Model physical capture, software compromise, and communication failure separately.</p>
+<h2>Proposed experiment</h2>
+<p>Begin with a simulator and a centralized coordination baseline. Add authenticated sequence-numbered messages and bounded validity intervals. Define a safe fallback for missing updates before attempting a distributed agreement mechanism.</p>
+<p>Inject message duplication, reordering, burst loss, partitions, delayed commands, and contradictory signed proposals. Evaluate collision avoidance and command rejection separately from mission completion. A system that safely pauses may have reduced availability while meeting its safety requirements.</p>
+<p>For any later consensus experiment, specify the fault threshold, membership transitions, network timing assumptions, and exact protocol. Do not assume a threshold signature construction itself guarantees agreement or progress. During a partition, refusing an update may be necessary to preserve agreement.</p>
+<h2>Measurement plan</h2>
+<p>Record the simulator version, control loop, radio model, scenario seeds, and fault injection schedule. Report task completion, unsafe actions, recovery duration, message volume, verification time, and peak memory. Hardware trials should record board revisions and firmware and should not inherit simulator timing claims.</p>
+<p>Publish all scenarios, including those where coordination stops. Reproduce each measurement across multiple runs and state the statistical method. Baselines should use identical control and communication workloads.</p>
+<h2>Limitations and status</h2>
+<p>No empirical validation, formal proof, or peer review accompanies this proposal. Numerical testbed and inference claims previously present at this URL were unsupported by repository artifacts and have been removed. The next step is a reproducible simulation with documented safety invariants.</p>
+<h2>Further reading</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9420">RFC 9420: The Messaging Layer Security Protocol</a> provides a reference for group security. Group encryption is distinct from robotic coordination and physical safety.</li>
+<li><a href="/blog/intermittent-edge-trust/">Trust when the network disappears</a> develops a narrower evaluation plan for command authentication and offline authorization.</li>
+</ul>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fanfares: from a public preview to purchased access · Iefan</title>
+<meta name="description" content="A project story about connecting Nostr publishing, direct payments, encrypted content, and a comprehensible purchase flow.">
+<link rel="canonical" href="https://iefan.net/blog/fanfares-preview-payment-access/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Fanfares: from a public preview to purchased access</h1>
+<p>30 September 2026 · Case study · Decentralized Publishing, Nostr, Payments</p>
+<p><em>A project story about connecting Nostr publishing, direct payments, encrypted content, and a comprehensible purchase flow.</em></p>
+
+<h2>A publishing problem before a protocol problem</h2>
+<p>A person deciding whether to buy a piece of digital content needs to understand what it is. A creator needs to show enough to make that decision possible without exposing everything being sold.</p>
+<p>Fanfares brings that familiar publishing problem to Nostr. The project connects public previews, encrypted text and media, and Bitcoin payment flows. Its application client uses Next.js and TypeScript, while a companion Workers API handles payment verification and content-key delivery.</p>
+<p>This account describes the documented project architecture and representative client code. It is collaborative project engineering; it does not claim sole authorship of the platform or an independent security audit.</p>
+<h2>Preview and payload serve different purposes</h2>
+<p>The public portion of a publication helps someone discover and evaluate it. The protected portion carries the content available after purchase. Fanfares’ project documentation describes partially encrypted publications, including public text previews and preview audio alongside protected content.</p>
+<p>This is an application convention. It should not be presented as a universally supported Nostr standard. Other clients can understand only the conventions they implement.</p>
+<p>The interface needs to make the boundary legible. A preview is not a failed download. A locked chapter is not a broken player. Clear access states are part of making protocol-driven publishing usable.</p>
+<h2>Payment is one event in a longer flow</h2>
+<p>The intended flow connects a publication to its payment recipients, then verifies the resulting payment evidence before releasing access. The project supports Lightning and Cashu payment paths.</p>
+<p>NIP-57 describes Lightning zaps and their associated events [1]. Fanfares’ handling of payment evidence and encrypted access belongs to its own application architecture. A standard zap receipt and an application access decision are related, but they are not the same object.</p>
+<p>The useful separation is:</p>
+<pre><code class="language-text">Discover preview → initiate payment → verify evidence → obtain key → open content
+</code></pre>
+<p>Each transition can have a different failure. A wallet can pay while a relay response is delayed. Verification can succeed while a media request fails. A purchase interface should retain enough state to recover rather than encouraging an unnecessary second payment.</p>
+<h2>Key delivery defines a trust boundary</h2>
+<p>Decentralized publication does not remove every service dependency. In the documented architecture, the Workers API participates in verifying payments and delivering keys to eligible buyers.</p>
+<p>That means a credible description should distinguish content distribution from the access service. Relay-based discovery can be decentralized while a particular access mechanism still depends on a service. Hiding that distinction would make the project sound more sovereign than its actual architecture establishes.</p>
+<p>The engineering questions follow from the boundary: how are receipts associated with a buyer and publication, how are retries treated, and how do old purchases continue to resolve after a key lifecycle changes?</p>
+<h2>Storage has its own contract</h2>
+<p>Content references need a storage path as well as a publishing path. The current client documentation includes a storage interface integrated with paid Blossom storage. Capacity purchases, quota reporting, and uploads therefore belong to the larger publishing experience.</p>
+<p>The reader-facing interface should present the consequence of these operations. The protocol details become useful when a creator needs to understand access, retention, or ownership; they should not overwhelm a routine action.</p>
+<h2>What this project illustrates</h2>
+<p>The product challenge is continuity across discovery, payment, access, and playback. Each subsystem can be reasonable on its own while the combined experience still fails at a boundary.</p>
+<p>That is why Fanfares is a useful place to study systems through a product lens. The <a href="/work/#fanfares">workbench overview</a> summarizes the project, and the <a href="/blog/blossom-accounting-for-paid-storage/">paid-storage case study</a> follows one of its infrastructure dependencies.</p>
+<h2>Reference</h2>
+<ol>
+<li>Nostr protocol contributors. <a href="https://github.com/nostr-protocol/nips/blob/master/57.md">NIP-57: Lightning Zaps</a>. Reference for the Lightning zap event flow, not a specification of Fanfares’ encrypted-access convention.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

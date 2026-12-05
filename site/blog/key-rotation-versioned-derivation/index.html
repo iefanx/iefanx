@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Time-based keyset selection: rotating keys without breaking old content · Iefan</title>
+<meta name="description" content="How Fanfares picks a decryption key by when content was created, so keys can rotate without breaking access to older content.">
+<link rel="canonical" href="https://iefan.net/blog/key-rotation-versioned-derivation/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Time-based keyset selection: rotating keys without breaking old content</h1>
+<p>23 April 2026 · Cryptography, Key Rotation, Distributed Systems</p>
+<p><em>How Fanfares picks a decryption key by when content was created, so keys can rotate without breaking access to older content.</em></p>
+
+<p>Decryption in a distributed system is often a balancing act between security and availability. For a long time, the simplest approach was to use the "latest key" to decrypt content. However, as systems scale and security requirements evolve, rotating those keys becomes a necessity.</p>
+<p>The challenge? If you rotate a key, how do you ensure that content encrypted with the <em>old</em> key remains accessible without performing a massive, expensive re-encryption of all historical data?</p>
+<p>We recently solved this by implementing <strong>Time-Based Keyset Selection</strong> and <strong>Event-Versioned Key Derivation</strong>. Here is a deep dive into how it works.</p>
+<hr>
+<h2>The Core Idea: Versioning by Time</h2>
+<p>The fundamental shift in our architecture is that we no longer treat the "latest key" as the source of truth for decryption. Instead, we use <strong>event-versioned key derivation</strong>.</p>
+<p>When a user attempts to unlock a piece of content, the system follows a deterministic path:</p>
+<ol>
+<li><strong>Identify the canonical event</strong> (the identity of the content).</li>
+<li><strong>Read the event’s <code>created_at</code> timestamp</strong>.</li>
+<li><strong>Fetch/Derive the key</strong> specific to that exact point in time.</li>
+<li><strong>Decrypt</strong> using that specific version.</li>
+</ol>
+<p>Because old events retain their original timestamps, they continue to resolve to their original keys, even after the system's "active" key has rotated.</p>
+<hr>
+<h2>Server-Side: The Keyschedule</h2>
+<p>On the server, we don't store explicit version numbers on every event. Instead, we use an implicit versioning system driven by a <strong>Keyset Schedule</strong>. This schedule consists of:</p>
+<ul>
+<li><code>keyset_id</code></li>
+<li><code>active_from</code> (Unix timestamp)</li>
+<li><code>key_binding</code></li>
+<li><code>salt_binding</code></li>
+</ul>
+<p>For any given timestamp $t$, the server selects the keyset with the largest <code>active_from</code> such that <code>active_from &#x3C;= t</code>.</p>
+<h3>The Decryption Path</h3>
+<p>When a client requests a key via <code>/request-key</code>, the server:</p>
+<ol>
+<li>Resolves the canonical event for the provided identifier.</li>
+<li>Reads the <code>created_at</code> timestamp.</li>
+<li>Selects the corresponding keyset from the schedule.</li>
+<li>Derives the content key and returns it.</li>
+</ol>
+<p>This ensures that the server always provides the correct key for the content's "era," regardless of how many rotations have happened since.</p>
+<hr>
+<h2>Client-Side: Version-Aware Caching</h2>
+<p>On the client, simply caching keys by their ID (UUID) is no longer sufficient. If a key rotates, a cached key for a specific ID might be "stale" or "too new" depending on which version of the event the user is looking at.</p>
+<p>Our <code>keyStore.ts</code> now stores advanced metadata for every cached key:</p>
+<ul>
+<li><code>uuid</code></li>
+<li><code>key</code></li>
+<li><code>naddr</code> (The canonical event identity)</li>
+<li><code>eventCreatedAt</code></li>
+<li><code>savedAt</code></li>
+</ul>
+<h3>Intelligent Reuse Logic</h3>
+<p>Before using a cached key, the client performs a strict check. A key is reused <strong>only if</strong> both the <code>naddr</code> and the <code>eventCreatedAt</code> of the content being unlocked match the stored record. If there is a mismatch, the client ignores the cache and fetches a fresh key from the server.</p>
+<p>This logic is implemented across our core stores, including <code>useUnlockStore.ts</code>, ensuring that bulk unlocks and remote data synchronization remain version-aware and collision-free.</p>
+<hr>
+<h2>A Real-World Scenario: The Rotation Timeline</h2>
+<p>To see this in action, let's look at a typical rotation timeline:</p>
+<ol>
+<li><strong>T1</strong>: You publish <strong>Event A</strong>. The system uses the <em>Current Keyset</em>.</li>
+<li><strong>R</strong>: A <strong>Server Rotation</strong> occurs. A new keyset becomes active.</li>
+<li><strong>T2</strong>: You publish <strong>Event B</strong>. The system uses the <em>New Keyset</em>.</li>
+</ol>
+<p><strong>When Unlocking:</strong></p>
+<ul>
+<li><strong>Unlocking Event A</strong>: The worker sees <code>created_at = T1</code>. Since <code>T1 &#x3C; R</code>, it uses the old keyset. Decryption succeeds.</li>
+<li><strong>Unlocking Event B</strong>: The worker sees <code>created_at = T2</code>. Since <code>T2 > R</code>, it uses the new keyset. Decryption succeeds.</li>
+</ul>
+<p>Old content remains safe; new content uses rotated material.</p>
+<h2>Summary</h2>
+<p>By moving to a time-based keyset selection model, we've decoupled key rotation from content availability. Rotation is no longer a "breaking change"—it's a routine operation that enhances security while preserving the integrity of our historical data.</p>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+/* Layout only. Fonts and colors are the browser's defaults. */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  /* Text grows gently from phones to large screens; the column grows with it. */
+  font-size: clamp(1rem, 0.92rem + 0.35vw, 1.25rem);
+  line-height: 1.6;
+  max-width: 44em;
+  margin: 0 auto;
+  padding: 1.5em clamp(1rem, 5vw, 2.5rem) 4em;
+  overflow-wrap: break-word;
+}
+h1, h2, h3 { line-height: 1.25; }
+pre { overflow-x: auto; }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+th, td { padding: 0.3em 0.8em 0.3em 0; text-align: left; vertical-align: top; }
+img, video { max-width: 100%; height: auto; }

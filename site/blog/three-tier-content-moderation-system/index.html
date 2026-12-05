@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Moderating uploads you are about to encrypt · Iefan</title>
+<meta name="description" content="Hash matching, cloud classifiers, and on-device models compared for a platform that encrypts media before storage, with notes from shipping local image screening.">
+<link rel="canonical" href="https://iefan.net/blog/three-tier-content-moderation-system/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Moderating uploads you are about to encrypt</h1>
+<p>10 November 2025 · Technical note · Privacy, On-Device AI, Content Moderation<br>Revised 5 December 2026</p>
+<p><em>Hash matching, cloud classifiers, and on-device models compared for a platform that encrypts media before storage, with notes from shipping local image screening.</em></p>
+
+<h2>Why encryption changes moderation</h2>
+<p>Most moderation systems assume the platform can see what it stores. A service that encrypts paid media in the browser before upload cannot. Once a file is encrypted, the server holds bytes it cannot inspect. Whatever screening happens has to happen before encryption, which in practice means on the uploader's device.</p>
+<p>That constraint shapes the options. This note compares three approaches for that setting and then describes what shipping the third one at Fanfares taught me.</p>
+<h2>1. Hash matching</h2>
+<p>Hash matching computes a fingerprint of an image and compares it with a list of fingerprints of known illegal material. Cryptographic hashes such as SHA-256 match only identical files. Perceptual hashes such as Microsoft's PhotoDNA are designed to survive resizing and recompression [1].</p>
+<p><strong>Strengths.</strong> Matching is cheap. It is the established method for known child sexual abuse material, and hash lists are maintained by organizations whose job that is.</p>
+<p><strong>Limits.</strong> It only finds what is already on a list. New material passes. Perceptual hashes also have adversarial weaknesses: researchers showed that Apple's NeuralHash could be made to produce collisions and to miss altered images [2]. And the best hash lists are not freely available to small platforms.</p>
+<p>For a content-addressed store, there is a cheaper cousin: keep a list of SHA-256 hashes of files you have already removed, and refuse the same bytes if they are uploaded again.</p>
+<h2>2. Cloud classifiers</h2>
+<p>Cloud services classify images for nudity, violence, and similar categories. They are accurate and cover many categories.</p>
+<p>For an encrypting platform they defeat the point. Every image has to be sent in plaintext to a third party before it is encrypted. That adds cost per image, latency on every upload, and a dependency on a provider's policies. For a privacy-first product, that trade is hard to justify.</p>
+<h2>3. On-device classification</h2>
+<p>A small image classifier can run in the browser. NSFWJS, built on TensorFlow.js, scores an image against five classes: Drawing, Hentai, Neutral, Porn, and Sexy [3]. The model is downloaded once and runs locally, so the image never leaves the device for screening.</p>
+<p><strong>Strengths.</strong> No plaintext leaves the device. There is no per-image cost. It catches new material, not only known files.</p>
+<p><strong>Limits.</strong> It runs on the uploader's machine, so a determined uploader can bypass it. It is a guard against mistakes and casual misuse, not a security boundary. Its classes are broad visual categories, not your content policy. And it costs CPU time on the device doing the upload.</p>
+<h2>What shipping it taught me</h2>
+<p>At Fanfares, uploads are screened locally with NSFWJS before they are encrypted and stored. Three lessons from that work:</p>
+<p><strong>Keep it off the main thread.</strong> The first version ran the model on the page itself, so scoring an image competed with the editor for the same thread. Moving inference into a Web Worker, with the model loaded once per worker, keeps the editor responsive. Older browsers cannot decode images inside a worker, so for them the page shrinks the image to the model's input size and sends the raw pixels instead.</p>
+<p><strong>A class score is not a policy.</strong> The "Sexy" class covers swimwear and fitness photos as well as the sexualized nudity a policy might ban. The rule that shipped blocks an image when Porn, Sexy, or Hentai reaches 30 percent. When the screening code was moved to a worker, it was tempting to loosen that rule at the same time to reduce false positives. We deliberately did not. Changing the threshold is a policy decision and deserves its own change, with calibration data from real uploads, not a ride-along in a performance fix.</p>
+<p><strong>Keep the scores.</strong> The client keeps all five scores with each result, not just pass or fail. That is what makes calibration possible later.</p>
+<h2>A layered design</h2>
+<p>For an encrypting platform, the pieces fit together like this:</p>
+<ol>
+<li><strong>On the device, before encryption:</strong> a local classifier blocks or warns, with thresholds treated as policy.</li>
+<li><strong>On the server, on the bytes:</strong> a blocklist of hashes of removed files refuses re-uploads of the same file, even though the server cannot see inside it.</li>
+<li><strong>After publication:</strong> a reporting path and a way to withdraw a file from public access while preserving it for investigators.</li>
+</ol>
+<p>None of these layers is enough alone. Together they give a platform that cannot see its users' content a reasonable way to keep the worst of it off its servers.</p>
+<h2>References</h2>
+<ol>
+<li>Microsoft. <a href="https://www.microsoft.com/en-us/photodna">PhotoDNA</a>.</li>
+<li>Struppek, L., Hintersdorf, D., Neider, D. and Kersting, K. <a href="https://arxiv.org/abs/2111.06628">Learning to Break Deep Perceptual Hashing: The Use Case of NeuralHash</a>. ACM FAccT, 2022.</li>
+<li>Infinite Red. <a href="https://github.com/infinitered/nsfwjs">NSFWJS: client-side indecent content checking</a>.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

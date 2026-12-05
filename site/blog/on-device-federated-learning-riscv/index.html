@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What can a microcontroller actually learn? · Iefan</title>
+<meta name="description" content="A research proposal for measuring the memory, energy, and privacy limits of federated adaptation on constrained devices.">
+<link rel="canonical" href="https://iefan.net/blog/on-device-federated-learning-riscv/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>What can a microcontroller actually learn?</h1>
+<p>12 July 2026 · Draft proposal · Edge AI, Federated Learning, Privacy</p>
+<p><em>A research proposal for measuring the memory, energy, and privacy limits of federated adaptation on constrained devices.</em></p>
+<p><strong>Research question:</strong> When does local model adaptation justify its memory and energy costs?<br>
+<strong>Method:</strong> Comparative feasibility study<br>
+<strong>Evaluation:</strong> Peak memory, energy, accuracy, update size</p>
+<p><em>This is a research proposal. It describes a question and how to test it, and does not report results.</em></p>
+
+<h2>Abstract</h2>
+<p>Federated learning moves some computation toward the devices where data originates. It does not, by itself, establish privacy or make local training feasible on a microcontroller. This proposal studies small-model adaptation on constrained hardware, comparing frozen-feature inference, last-layer training, and full-model training where resources permit. No hardware measurements or accuracy results are claimed.</p>
+<h2>Research question</h2>
+<p>When does local model adaptation provide enough benefit to justify its memory, energy, and communication costs on an embedded device?</p>
+<p>Federated averaging provides a useful baseline for decentralized training [1]. Applying it to a constrained device requires a separate accounting of model weights, activations, gradients, optimizer state, and communication buffers. An inference memory budget cannot be reused as a training memory estimate.</p>
+<h2>Proposed comparison</h2>
+<p>Evaluate three alternatives on the same data partition and sensor task:</p>
+<ul>
+<li>A fixed model that performs inference only.</li>
+<li>A frozen feature extractor with a trainable final layer.</li>
+<li>A fully trainable small model, only if the measured memory budget permits it.</li>
+</ul>
+<p>Choose a concrete board before selecting the model. Record its architecture, usable SRAM, flash, compiler, numeric representation, and radio. Avoid generalizing a result from one board to an entire instruction set.</p>
+<h2>Privacy boundaries</h2>
+<p>Keeping raw data on a device reduces raw-data transfer. Model updates can still reveal information. Transport encryption protects updates in transit, while secure aggregation and differential privacy address different threats.</p>
+<p>A privacy experiment must define its adversary, whether protection is user-level or example-level, clipping rule, sampling method, noise mechanism, and accounting across rounds. A privacy parameter without these details is not an interpretable guarantee. The initial feasibility experiment should not claim formal differential privacy unless it includes a reviewed mechanism and accountant.</p>
+<h2>Evaluation plan</h2>
+<p>Use an openly licensed dataset with a documented task. Partition data both uniformly and unevenly across simulated clients. Compare adaptation against the fixed model on held-out data, including devices whose data distribution differs from the training distribution.</p>
+<p>Instrument peak live memory rather than relying on binary size. Measure energy per local training step, update payload size, radio energy, and end-to-end round duration. Report unsuccessful configurations and out-of-memory failures.</p>
+<p>Begin with simulation to identify candidate model sizes, then validate representative configurations on hardware. Publish seeds, preprocessing, hyperparameters, runtime versions, and measurement instrumentation. Accuracy and energy measurements must come from the same documented setup.</p>
+<h2>Expected contribution</h2>
+<p>The intended output is a reproducible feasibility map, not a universal claim that federated learning belongs on every edge device. A useful negative result would show that training consumes too much memory or energy, while last-layer adaptation remains practical.</p>
+<h2>Limitations and publication status</h2>
+<p>This is an unvalidated research proposal. There is no testbed, peer review, or empirical result attached to this article. Earlier numerical claims at this URL were not supported by repository artifacts and have been replaced by an evaluation plan.</p>
+<h2>References</h2>
+<ol>
+<li>McMahan, H. B. et al. <a href="https://arxiv.org/abs/1602.05629">Communication-Efficient Learning of Deep Networks from Decentralized Data</a>, 2016/2017. Baseline reference for federated averaging.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

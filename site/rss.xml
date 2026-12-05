@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<title>Iefan</title>
+<link>https://iefan.net/</link>
+<description>Notes and research on Nostr, Bitcoin, payments, privacy, and on-device software.</description>
+<language>en</language>
+<item>
+<title>Compress, encrypt, upload: a browser audio pipeline</title>
+<link>https://iefan.net/blog/audio-pipeline-ffmpeg-to-webcodecs/</link>
+<guid>https://iefan.net/blog/audio-pipeline-ffmpeg-to-webcodecs/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>How Fanfares processes podcasts, music, and audiobooks entirely in the browser, and why we replaced a 31 MB FFmpeg build with WebCodecs.</description>
+</item>
+<item>
+<title>How many relays remember you?</title>
+<link>https://iefan.net/blog/how-many-relays-remember-you/</link>
+<guid>https://iefan.net/blog/how-many-relays-remember-you/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>A measurement proposal for how durable Nostr storage really is: how many relays hold a typical event, and how fast that number decays.</description>
+</item>
+<item>
+<title>Judging a Cashu mint before trusting it with money</title>
+<link>https://iefan.net/blog/judging-a-cashu-mint/</link>
+<guid>https://iefan.net/blog/judging-a-cashu-mint/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>A proposal for combining social signals and measured behaviour into an honest, explainable picture of a Cashu mint, for wallets that have to pick one.</description>
+</item>
+<item>
+<title>NostrSync: your Nostr history is only as safe as the relays that kept it</title>
+<link>https://iefan.net/blog/nostrsync-backing-up-your-nostr-history/</link>
+<guid>https://iefan.net/blog/nostrsync-backing-up-your-nostr-history/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>Notes from building and maintaining a browser tool, since 2023, that downloads a backup of your Nostr events and rebroadcasts them to hundreds of relays.</description>
+</item>
+<item>
+<title>Paying someone who has not set up a wallet</title>
+<link>https://iefan.net/blog/sealed-ecash-for-unprepared-recipients/</link>
+<guid>https://iefan.net/blog/sealed-ecash-for-unprepared-recipients/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>A proposal, with a working prototype, for paying a Nostr user with e-cash locked 2-of-2 so that only they can claim it, even before they have a Cashu wallet.</description>
+</item>
+<item>
+<title>Reading a marketplace back from the relays</title>
+<link>https://iefan.net/blog/fanfares-index-reading-a-marketplace-from-relays/</link>
+<guid>https://iefan.net/blog/fanfares-index-reading-a-marketplace-from-relays/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>Building Fanfares Index: a crawler, SQLite store, and JSON API that reconstruct every public release, payment, and comment on a Nostr marketplace from signed events alone.</description>
+</item>
+<item>
+<title>The receipt that said paid</title>
+<link>https://iefan.net/blog/zap-receipt-that-said-paid/</link>
+<guid>https://iefan.net/blog/zap-receipt-that-said-paid/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>Why a Nostr zap receipt is only proof of payment after you check who signed it, and the eight checks a client needs before it believes one.</description>
+</item>
+<item>
+<title>When is it safe to retry a payment?</title>
+<link>https://iefan.net/blog/when-is-it-safe-to-retry-a-payment/</link>
+<guid>https://iefan.net/blog/when-is-it-safe-to-retry-a-payment/</guid>
+<pubDate>Sat, 05 Dec 2026 00:00:00 GMT</pubDate>
+<description>A failed Lightning payment from a Cashu wallet can mean &quot;it did not happen&quot; or &quot;we do not know yet&quot;. Telling them apart is the difference between a smooth checkout and paying a creator twice.</description>
+</item>
+<item>
+<title>Blossom: accounting for the storage you sell</title>
+<link>https://iefan.net/blog/blossom-accounting-for-paid-storage/</link>
+<guid>https://iefan.net/blog/blossom-accounting-for-paid-storage/</guid>
+<pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+<description>Inside a paid-storage extension where invoices, capacity grants, deduplicated blobs, and concurrent uploads share a ledger.</description>
+</item>
+<item>
+<title>Fanfares: from a public preview to purchased access</title>
+<link>https://iefan.net/blog/fanfares-preview-payment-access/</link>
+<guid>https://iefan.net/blog/fanfares-preview-payment-access/</guid>
+<pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+<description>A project story about connecting Nostr publishing, direct payments, encrypted content, and a comprehensible purchase flow.</description>
+</item>
+<item>
+<title>Key rotation without losing the past</title>
+<link>https://iefan.net/blog/key-lifecycle-for-encrypted-content/</link>
+<guid>https://iefan.net/blog/key-lifecycle-for-encrypted-content/</guid>
+<pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+<description>A design proposal for explicit key epochs, envelope encryption, and recoverable content migration.</description>
+</item>
+<item>
+<title>Readout: reading is a systems problem</title>
+<link>https://iefan.net/blog/readout-reading-is-a-systems-problem/</link>
+<guid>https://iefan.net/blog/readout-reading-is-a-systems-problem/</guid>
+<pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+<description>Inside an Android reader where document structure, Unicode, speech playback, and interrupted imports meet.</description>
+</item>
+<item>
+<title>The question behind the work</title>
+<link>https://iefan.net/blog/the-question-behind-the-work/</link>
+<guid>https://iefan.net/blog/the-question-behind-the-work/</guid>
+<pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+<description>A personal introduction to this notebook, and the thread connecting security, hardware, and human agency.</description>
+</item>
+<item>
+<title>Trust when the network disappears</title>
+<link>https://iefan.net/blog/intermittent-edge-trust/</link>
+<guid>https://iefan.net/blog/intermittent-edge-trust/</guid>
+<pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+<description>An evaluation plan for device identity, replay resistance, and safe behavior in intermittently connected edge networks.</description>
+</item>
+<item>
+<title>What survives the journey from document to speech?</title>
+<link>https://iefan.net/blog/document-narration-fidelity/</link>
+<guid>https://iefan.net/blog/document-narration-fidelity/</guid>
+<pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+<description>A proposed benchmark for text order, Unicode boundaries, numeric meaning, and recoverable listening position.</description>
+</item>
+<item>
+<title>What can a microcontroller actually learn?</title>
+<link>https://iefan.net/blog/on-device-federated-learning-riscv/</link>
+<guid>https://iefan.net/blog/on-device-federated-learning-riscv/</guid>
+<pubDate>Sun, 12 Jul 2026 00:00:00 GMT</pubDate>
+<description>A research proposal for measuring the memory, energy, and privacy limits of federated adaptation on constrained devices.</description>
+</item>
+<item>
+<title>Authenticated coordination for small robot teams</title>
+<link>https://iefan.net/blog/zero-trust-autonomous-swarms/</link>
+<guid>https://iefan.net/blog/zero-trust-autonomous-swarms/</guid>
+<pubDate>Mon, 18 May 2026 00:00:00 GMT</pubDate>
+<description>A proposal for separating device identity, coordination, and physical safety under unreliable communication.</description>
+</item>
+<item>
+<title>Time-based keyset selection: rotating keys without breaking old content</title>
+<link>https://iefan.net/blog/key-rotation-versioned-derivation/</link>
+<guid>https://iefan.net/blog/key-rotation-versioned-derivation/</guid>
+<pubDate>Thu, 23 Apr 2026 00:00:00 GMT</pubDate>
+<description>How Fanfares picks a decryption key by when content was created, so keys can rotate without breaking access to older content.</description>
+</item>
+<item>
+<title>Moderating uploads you are about to encrypt</title>
+<link>https://iefan.net/blog/three-tier-content-moderation-system/</link>
+<guid>https://iefan.net/blog/three-tier-content-moderation-system/</guid>
+<pubDate>Mon, 10 Nov 2025 00:00:00 GMT</pubDate>
+<description>Hash matching, cloud classifiers, and on-device models compared for a platform that encrypts media before storage, with notes from shipping local image screening.</description>
+</item>
+<item>
+<title>Deriving content keys from hardware, and rotating everything else</title>
+<link>https://iefan.net/blog/hardware-key-derivation-safe-rotation/</link>
+<guid>https://iefan.net/blog/hardware-key-derivation-safe-rotation/</guid>
+<pubDate>Fri, 07 Nov 2025 00:00:00 GMT</pubDate>
+<description>How to use a hardware device as a stable root for content keys, so the keys people actually handle can be rotated without re-encrypting old content.</description>
+</item>
+</channel>
+</rss>

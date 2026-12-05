@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What survives the journey from document to speech? · Iefan</title>
+<meta name="description" content="A proposed benchmark for text order, Unicode boundaries, numeric meaning, and recoverable listening position.">
+<link rel="canonical" href="https://iefan.net/blog/document-narration-fidelity/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>What survives the journey from document to speech?</h1>
+<p>30 September 2026 · Draft proposal · Reading &amp; Accessibility, Document Processing, Evaluation</p>
+<p><em>A proposed benchmark for text order, Unicode boundaries, numeric meaning, and recoverable listening position.</em></p>
+<p><strong>Research question:</strong> Which kinds of meaning are lost between document import, text normalization, and speech playback?<br>
+<strong>Method:</strong> Corpus design · stage-by-stage correctness benchmark<br>
+<strong>Evaluation:</strong> Omissions, ordering, Unicode integrity, numeric meaning, resume accuracy</p>
+<p><em>This is a research proposal. It describes a question and how to test it, and does not report results.</em></p>
+
+<h2>Abstract</h2>
+<p>Document narration connects format extraction, text segmentation, normalization, and a speech engine. Voice quality is only one part of the experience: a fluent narration can still omit a paragraph, alter a number, or resume in the wrong place. This proposal defines a stage-by-stage correctness benchmark for document-to-speech pipelines, motivated by the Readout project. It contains no measured results or completed user study.</p>
+<h2>Research question</h2>
+<p>Which kinds of meaning are lost between the source document and the passage a listener receives, and at which stage do those losses occur?</p>
+<p>The proposed study separates content fidelity from speech naturalness. A subjective voice preference cannot establish that the source text survived import. A string comparison also cannot establish that a number was spoken with its intended meaning.</p>
+<h2>Corpus and reference representation</h2>
+<p>Create openly licensed or synthetic examples in EPUB, DOCX, PDF with text layers, plain text, and HTML. Annotate a canonical reading order and expected text for each example. Include headings, paragraphs, abbreviations, times, decimals, mixed scripts, supplementary Unicode characters, and combining sequences.</p>
+<p>Treat scanned PDFs as a separate task because they require recognition rather than ordinary text-layer extraction. Document which formats and layouts each importer claims to support. Publish the source files and annotations so failures can be reproduced.</p>
+<p>The first corpus should be small enough for manual review. Scale is a later concern; a large benchmark with an unreliable oracle would obscure the problem.</p>
+<h2>Evaluate each transition</h2>
+<p>Capture intermediate outputs after extraction, segmentation, normalization, and chunking. Compare each output to the expected representation for that stage.</p>
+<p>For extraction, track omitted text and paragraph-order errors. For segmentation, track boundaries that split semantic units. For chunking, verify both the engine input limit and reconstruction of the original sequence.</p>
+<p>Unicode grapheme clusters and sentence boundaries need explicit policies. Unicode Standard Annex #29 is a primary reference for those boundary definitions [1]. A code-point-safe operation is not automatically grapheme-safe.</p>
+<p>For numeric expressions, use a reviewed set of intended readings. Evaluate altered decimals, sign loss, timestamp changes, and unit separation. Distinguish a correct textual transformation from its actual spoken realization.</p>
+<h2>Listening position as a separate invariant</h2>
+<p>Test pause, resume, voice changes, app interruption, and document switching against a stable passage identifier. A late callback from an earlier playback session must not move the active document’s position.</p>
+<p>The Android text-to-speech API defines the engine-facing interface [2], but the application still owns its reading-state model. Record both the submitted passage and the application’s persisted resume position.</p>
+<p>This experiment should include provider failures and interruption before completion. It should not treat a successful callback as sufficient evidence that a listener heard the passage correctly.</p>
+<h2>Measures and reporting</h2>
+<p>Report omission counts, ordering violations, reconstruction mismatches, malformed Unicode boundaries, semantic numeric errors, and incorrect resume positions. Break results down by format and failure class instead of presenting a single composite score.</p>
+<p>A later listening study could investigate comprehension and navigation effort with informed participants. That study would need its own protocol, participant consent, and review; it has not been performed here.</p>
+<h2>Limitations and next steps</h2>
+<p>A reference representation can carry editorial judgment, particularly for tables, footnotes, and multi-column pages. Publish those choices with the corpus. Speech engines also vary by device, voice, and network mode, so record the exact configuration for any future audio evaluation.</p>
+<p>The first deliverable would be corpus fixtures and a harness that records pipeline stages. The <a href="/blog/readout-reading-is-a-systems-problem/">Readout case study</a> provides the project context for this proposal.</p>
+<h2>References</h2>
+<ol>
+<li>Unicode Consortium. <a href="https://www.unicode.org/reports/tr29/">Unicode Standard Annex #29: Unicode Text Segmentation</a>.</li>
+<li>Android Developers. <a href="https://developer.android.com/reference/android/speech/tts/TextToSpeech">TextToSpeech API reference</a>.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

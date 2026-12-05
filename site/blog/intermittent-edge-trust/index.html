@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Trust when the network disappears · Iefan</title>
+<meta name="description" content="An evaluation plan for device identity, replay resistance, and safe behavior in intermittently connected edge networks.">
+<link rel="canonical" href="https://iefan.net/blog/intermittent-edge-trust/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<article>
+<h1>Trust when the network disappears</h1>
+<p>30 September 2026 · Draft proposal · Embedded Security, Distributed Systems, Robotics</p>
+<p><em>An evaluation plan for device identity, replay resistance, and safe behavior in intermittently connected edge networks.</em></p>
+<p><strong>Research question:</strong> Which offline operations can remain authorized when revocation cannot be checked?<br>
+<strong>Method:</strong> Protocol design · simulator and hardware plan<br>
+<strong>Evaluation:</strong> Replay rejection, expiry, reconnect recovery</p>
+<p><em>This is a research proposal. It describes a question and how to test it, and does not report results.</em></p>
+
+<h2>Abstract</h2>
+<p>A disconnected edge device cannot continuously consult a central policy service. This creates a practical tension between local availability and timely revocation. This proposal examines bounded offline authorization for sensor and robotic networks. It defines a message format, failure model, and reproducible evaluation plan. The contribution is a set of testable hypotheses and design constraints, not a completed protocol or measured result.</p>
+<h2>Research question</h2>
+<p>How should an edge device decide whether to accept a command when identity is verifiable but current authorization cannot be checked?</p>
+<p>The distinction matters: a valid signature identifies a key that signed a message. It does not establish that the sender remains authorized, that the message is fresh, or that the requested action is safe.</p>
+<h2>Assumptions and adversaries</h2>
+<p>Devices have provisioned identities and receive policy updates while connected. Attackers can capture, delay, duplicate, and reorder messages. Some devices may be compromised. Persistent replay state can survive normal restarts, but an adversary may attempt to roll it back.</p>
+<p>Trusted time, tamper resistance, secure boot, and storage rollback protection must be stated as separate assumptions for each target board. A secure element alone does not establish all four. The proposal assumes a device can enter a locally defined safe state without waiting for the network.</p>
+<h2>Proposed authorization model</h2>
+<p>Assign each capability a recipient, action scope, policy epoch, issuer, and validity bound. The receiving device evaluates the capability as well as the authenticated message. For actions with physical consequences, enforce local safety limits even if authorization succeeds.</p>
+<p>A message binds these fields into canonical signed bytes:</p>
+<pre><code class="language-text">protocol_version | sender | recipient | policy_epoch
+boot_session | sequence | action | payload_digest
+</code></pre>
+<p>A boot session identifier must be unpredictable or backed by an anti-rollback counter. Receivers persist a replay window for each sender and session. Window size is a workload choice: too small rejects legitimate reordered traffic; too large consumes memory and permits a broader acceptance interval. A recipient identifier prevents a valid command for one device from becoming a command for another.</p>
+<p>Capabilities that expire by wall-clock time require trustworthy time. If a board cannot establish time after reboot, it must refresh authorization or restrict itself to explicitly permitted offline operations. Treating an unverified clock as trustworthy is not an acceptable fallback.</p>
+<h2>Partition behavior</h2>
+<p>Partition handling should be defined per operation. Telemetry buffering can tolerate delayed synchronization. Membership changes and authorization upgrades may require a connected authority. Physical actuation requires application-specific limits and a safe timeout.</p>
+<p>A partitioned device cannot learn a revocation issued elsewhere. Offline validity therefore creates an exposure window. The experiment should compare useful offline duration against the consequences of a stale capability rather than claim instantaneous revocation.</p>
+<p>Group encryption can be studied separately using an established protocol such as Messaging Layer Security [1]. MLS does not replace application authorization, trusted time, replay rules for arbitrary application commands, or a safety controller.</p>
+<h2>Experimental design</h2>
+<p>Use a simulator first, followed by a small instrumented hardware setup. Publish the board model, firmware revision, clock source, radio settings, storage guarantees, and application workload. Include a connected baseline without capability caching.</p>
+<p>Test duplicate floods, out-of-order delivery, device reboot, persisted-state rollback, expired capabilities, stale policy epochs, and partitions with revocation during disconnection. Sweep loss rates and delay distributions; include burst loss, because independent random loss does not represent every real radio failure.</p>
+<p>Measure acceptance and rejection correctness, reconnect recovery time, flash writes, verification energy, memory overhead, and command latency percentiles. Separate safety outcomes from availability outcomes: rejecting a command can be a correct result.</p>
+<h2>Hypotheses and failure criteria</h2>
+<p>Bounded capabilities may improve offline availability for low-risk operations. Persistent replay protection may increase flash writes unless updates are batched or protected counters are available. Neither hypothesis is a finding yet.</p>
+<p>Fail the design if a reboot enables a recorded command to be accepted again, if recipient binding is absent, or if an expired command can trigger an unsafe action. Document which tests cannot be supported by the chosen hardware.</p>
+<h2>Limitations</h2>
+<p>This proposal does not claim Byzantine consensus, forward secrecy, or resistance to physical extraction. The first implementation should focus on command acceptance, policy refresh, and recovery. Consensus is a separate problem with additional assumptions about membership and network timing.</p>
+<h2>References</h2>
+<ol>
+<li>Barnes, R. et al. <a href="https://www.rfc-editor.org/rfc/rfc9420">RFC 9420: The Messaging Layer Security Protocol</a>, 2023. Reference for group membership epochs and group key updates.</li>
+</ol>
+</article>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>

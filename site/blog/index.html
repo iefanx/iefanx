@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Writing · Iefan</title>
+<meta name="description" content="Technical notes, case studies, and essays by Iefan.">
+<link rel="canonical" href="https://iefan.net/blog/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="alternate" type="application/rss+xml" title="Iefan" href="/rss.xml">
+</head>
+<body>
+<p><a href="/">Iefan</a> · <a href="/work/">Work</a> · <a href="/blog/">Writing</a> · <a href="/research/">Research</a></p>
+
+<h1>Writing</h1>
+<p>Technical notes and case studies from my work on Nostr, Bitcoin, payments, and privacy, plus the occasional essay. Research proposals are listed separately under <a href="/research/">Research</a>.</p>
+
+<ul>
+<li>2026-12-05 <a href="/blog/audio-pipeline-ffmpeg-to-webcodecs/">Compress, encrypt, upload: a browser audio pipeline</a><br>How Fanfares processes podcasts, music, and audiobooks entirely in the browser, and why we replaced a 31 MB FFmpeg build with WebCodecs.</li>
+<li>2026-12-05 <a href="/blog/nostrsync-backing-up-your-nostr-history/">NostrSync: your Nostr history is only as safe as the relays that kept it</a><br>Notes from building and maintaining a browser tool, since 2023, that downloads a backup of your Nostr events and rebroadcasts them to hundreds of relays.</li>
+<li>2026-12-05 <a href="/blog/fanfares-index-reading-a-marketplace-from-relays/">Reading a marketplace back from the relays</a><br>Building Fanfares Index: a crawler, SQLite store, and JSON API that reconstruct every public release, payment, and comment on a Nostr marketplace from signed events alone.</li>
+<li>2026-12-05 <a href="/blog/zap-receipt-that-said-paid/">The receipt that said paid</a><br>Why a Nostr zap receipt is only proof of payment after you check who signed it, and the eight checks a client needs before it believes one.</li>
+<li>2026-12-05 <a href="/blog/when-is-it-safe-to-retry-a-payment/">When is it safe to retry a payment?</a><br>A failed Lightning payment from a Cashu wallet can mean &quot;it did not happen&quot; or &quot;we do not know yet&quot;. Telling them apart is the difference between a smooth checkout and paying a creator twice.</li>
+<li>2026-09-30 <a href="/blog/blossom-accounting-for-paid-storage/">Blossom: accounting for the storage you sell</a><br>Inside a paid-storage extension where invoices, capacity grants, deduplicated blobs, and concurrent uploads share a ledger.</li>
+<li>2026-09-30 <a href="/blog/fanfares-preview-payment-access/">Fanfares: from a public preview to purchased access</a><br>A project story about connecting Nostr publishing, direct payments, encrypted content, and a comprehensible purchase flow.</li>
+<li>2026-09-30 <a href="/blog/readout-reading-is-a-systems-problem/">Readout: reading is a systems problem</a><br>Inside an Android reader where document structure, Unicode, speech playback, and interrupted imports meet.</li>
+<li>2026-09-30 <a href="/blog/the-question-behind-the-work/">The question behind the work</a><br>A personal introduction to this notebook, and the thread connecting security, hardware, and human agency.</li>
+<li>2026-04-23 <a href="/blog/key-rotation-versioned-derivation/">Time-based keyset selection: rotating keys without breaking old content</a><br>How Fanfares picks a decryption key by when content was created, so keys can rotate without breaking access to older content.</li>
+<li>2025-11-10 <a href="/blog/three-tier-content-moderation-system/">Moderating uploads you are about to encrypt</a><br>Hash matching, cloud classifiers, and on-device models compared for a platform that encrypts media before storage, with notes from shipping local image screening.</li>
+<li>2025-11-07 <a href="/blog/hardware-key-derivation-safe-rotation/">Deriving content keys from hardware, and rotating everything else</a><br>How to use a hardware device as a stable root for content keys, so the keys people actually handle can be rotated without re-encrypting old content.</li>
+</ul>
+
+<hr>
+<p><a href="/">Home</a> · <a href="mailto:iefan.work@gmail.com">Email</a> · <a href="https://github.com/iefanx">GitHub</a> · <a href="/rss.xml">RSS</a></p>
+
+</body>
+</html>
